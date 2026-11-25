@@ -2,6 +2,8 @@
 
 Veilid Analog Instant Messenger is a Rust desktop alpha modeled on AIM 5.9 for Windows. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
 
+For help installing VAIM, adding your first buddy, and using the desktop app, start with the [VAIM user guide](docs/user-guide.md).
+
 ## Try it
 
 Run `cargo run --locked -- --demo` for an offline Buddy List with three sample friends. Double-click cassetteKid to try an IM or use Get Info on paperSatellite to read an away message. The demo uses a temporary profile and simulated replies.
