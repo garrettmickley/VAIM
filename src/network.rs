@@ -1,4 +1,4 @@
-use crate::model::{Body, Card, Identity, Packet};
+use crate::model::{AddressOwner, Body, Card, Identity, Packet};
 use anyhow::{anyhow, Result};
 use std::{
     collections::HashMap,
@@ -10,7 +10,7 @@ use tokio::sync::mpsc as channel;
 use veilid_core::*;
 
 pub enum Event {
-    Online(Card),
+    Online(Card, AddressOwner),
     Offline(String),
     Incoming(Packet),
     Stopped(String),
@@ -20,7 +20,7 @@ pub struct Link {
     commands: Option<channel::Sender<(Card, Body)>>,
 }
 impl Link {
-    pub fn start(dir: PathBuf, id: Identity, name: String) -> Self {
+    pub fn start(dir: PathBuf, id: Identity, name: String, address: Option<AddressOwner>) -> Self {
         let (tx, commands) = channel::channel(256);
         let (events, rx) = mpsc::channel();
         std::thread::spawn(move || {
@@ -29,7 +29,7 @@ impl Link {
                 .enable_all()
                 .build()
                 .map_err(anyhow::Error::from)
-                .and_then(|rt| rt.block_on(run(dir, id, name, commands, events.clone())));
+                .and_then(|rt| rt.block_on(run(dir, id, name, address, commands, events.clone())));
             let _ = events.send(Event::Stopped(
                 result.err().map(|e| e.to_string()).unwrap_or_default(),
             ));
@@ -48,33 +48,62 @@ impl Link {
         }
     }
 }
-async fn local_record(api: &VeilidAPI, rc: &RoutingContext) -> Result<RecordKey> {
+async fn local_record(
+    api: &VeilidAPI,
+    rc: &RoutingContext,
+    saved: Option<&AddressOwner>,
+) -> Result<AddressOwner> {
+    // Earlier alphas kept the address owner only in Veilid's machine-local store.
     let table = api.open_table_db("vaim_address", 1).await?;
-    let record = if let Some(raw) = table.load(0, b"owner".to_vec().into()).await? {
-        let (key, owner): (RecordKey, KeyPair) = serde_json::from_slice(&raw)?;
-        rc.open_dht_record(key, Some(owner), None).await?
-    } else {
-        let rec = rc
-            .create_dht_record(CRYPTO_KIND_VLD0, DHTSchema::dflt(1)?, None)
-            .await?;
-        let owner = rec
-            .owner_keypair()
-            .ok_or_else(|| anyhow!("Missing record owner"))?;
-        table
-            .store(
-                0,
-                b"owner".to_vec().into(),
-                serde_json::to_vec(&(rec.key(), owner))?.into(),
-            )
-            .await?;
-        rec
+    let stored = match saved {
+        Some(address) => Some(address.clone()),
+        None => table
+            .load(0, b"owner".to_vec().into())
+            .await?
+            .map(|bytes| serde_json::from_slice(&bytes))
+            .transpose()?,
     };
-    Ok(record.key())
+    if let Some((key, owner)) = stored {
+        let record = match rc
+            .open_dht_record(key.clone(), Some(owner.clone()), None)
+            .await
+        {
+            Ok(record) => record,
+            Err(VeilidAPIError::KeyNotFound { .. }) => {
+                rc.create_dht_record(CRYPTO_KIND_VLD0, DHTSchema::dflt(1)?, Some(owner.clone()))
+                    .await?
+            }
+            Err(error) => return Err(error.into()),
+        };
+        anyhow::ensure!(
+            record.key() == key && record.owner() == owner.key(),
+            "Unexpected Veilid address owner"
+        );
+        return Ok((key, owner));
+    }
+    let record = rc
+        .create_dht_record(CRYPTO_KIND_VLD0, DHTSchema::dflt(1)?, None)
+        .await?;
+    let address = (
+        record.key(),
+        record
+            .owner_keypair()
+            .ok_or_else(|| anyhow!("Missing record owner"))?,
+    );
+    table
+        .store(
+            0,
+            b"owner".to_vec().into(),
+            serde_json::to_vec(&address)?.into(),
+        )
+        .await?;
+    Ok(address)
 }
 async fn run(
     dir: PathBuf,
     id: Identity,
     name: String,
+    address: Option<AddressOwner>,
     mut commands: channel::Receiver<(Card, Body)>,
     events: mpsc::Sender<Event>,
 ) -> Result<()> {
@@ -97,22 +126,29 @@ async fn run(
         config,
     )
     .await?;
-    let result = serve(&api, id, name, &mut commands, &events, &mut inbox).await;
+    let result = serve(&api, id, name, address, &mut commands, &events, &mut inbox).await;
     api.shutdown().await;
     result
 }
 
-async fn publish(api: &VeilidAPI, rc: &RoutingContext) -> Result<(RouteId, String)> {
-    let key = local_record(api, rc).await?;
+async fn publish(
+    api: &VeilidAPI,
+    rc: &RoutingContext,
+    saved: Option<&AddressOwner>,
+) -> Result<(RouteId, AddressOwner)> {
+    let address = local_record(api, rc, saved).await?;
     let RouteBlob {
         route_id: route,
         blob,
     } = api.new_private_route().await?;
-    match rc.set_dht_value(key.clone(), 0, blob, None).await {
-        Ok(None) => Ok((route, key.to_string())),
+    match rc.set_dht_value(address.0.clone(), 0, blob, None).await {
+        Ok(None) => Ok((route, address)),
         result => {
             let _ = api.release_private_route(route);
-            Err(anyhow!("Could not publish your buddy address: {result:?}"))
+            result?;
+            Err(anyhow!(
+                "A newer route was found. Updating your buddy address…"
+            ))
         }
     }
 }
@@ -127,6 +163,7 @@ async fn serve(
     api: &VeilidAPI,
     id: Identity,
     name: String,
+    mut address: Option<AddressOwner>,
     commands: &mut channel::Receiver<(Card, Body)>,
     events: &mpsc::Sender<Event>,
     inbox: &mut channel::UnboundedReceiver<VeilidUpdate>,
@@ -159,12 +196,13 @@ async fn serve(
                         attachment.live_peer_count
                     )));
                 } else if route.is_none() {
-                    match publish(api, &rc).await {
-                        Ok((r, key)) => {
-                            let card = id.card(key, name.clone());
+                    match publish(api, &rc, address.as_ref()).await {
+                        Ok((r, owner)) => {
+                            address = Some(owner.clone());
+                            let card = id.card(owner.0.to_string(), name.clone());
                             route = Some(r);
                             me = Some(card.clone());
-                            let _ = events.send(Event::Online(card));
+                            let _ = events.send(Event::Online(card, owner));
                         }
                         Err(e) => {
                             let _ = events.send(Event::Offline(format!("Reconnecting: {e}")));
@@ -286,14 +324,16 @@ mod tests {
             dir.path().join("alice"),
             Identity::default(),
             "Test Alice".into(),
+            None,
         );
         let mut bob = Link::start(
             dir.path().join("bob"),
             Identity::default(),
             "Test Bob".into(),
+            None,
         );
         let online = |event| {
-            if let Event::Online(card) = event {
+            if let Event::Online(card, _) = event {
                 Some(card)
             } else {
                 None
@@ -347,7 +387,7 @@ mod tests {
         std::fs::create_dir_all(&alice_dir)?;
         let path = alice_dir.join("profile.json");
         let online = |event| {
-            if let Event::Online(card) = event {
+            if let Event::Online(card, _) = event {
                 Some(card)
             } else {
                 None
@@ -357,6 +397,7 @@ mod tests {
             dir.path().join("friend"),
             Identity::default(),
             "Friend".into(),
+            None,
         );
         let buddy = wait_for(&friend, online)?;
         let mut prefs = Settings {
@@ -366,25 +407,51 @@ mod tests {
         prefs.add(buddy.clone(), "Friends", true)?;
         std::fs::write(&path, serde_json::to_vec(&prefs)?)?;
         let mut issued = None::<Card>;
-        for name in ["First name", "Renamed"] {
-            if issued.is_some() {
+        let new_computer = dir.path().join("new-computer");
+        std::fs::create_dir(&new_computer)?;
+        let backup = dir.path().join("transfer.vaimbackup");
+        for (name, location) in [
+            ("First name", &alice_dir),
+            ("Renamed", &alice_dir),
+            ("Restored", &new_computer),
+        ] {
+            if location == &new_computer {
+                let destination = location.join("profile.json");
+                Vault::restore_backup(&backup, &destination, "local test password", false)?;
+                prefs = Vault::unlock(&destination, "local test password", false)?.1;
+            } else if issued.is_some() {
                 let Existing::Legacy(old) = crate::vault::inspect(&path)? else {
                     anyhow::bail!("Expected old alpha profile")
                 };
                 Vault::create("local test password")?.0.save(&path, &old)?;
                 prefs = Vault::unlock(&path, "local test password", false)?.1;
             }
-            let mut link = Link::start(alice_dir.clone(), prefs.identity.clone(), name.into());
-            let card = wait_for(&link, online)?;
+            let mut link = Link::start(
+                location.clone(),
+                prefs.identity.clone(),
+                name.into(),
+                prefs.address_owner.clone(),
+            );
+            let (card, owner) = wait_for(&link, |event| match event {
+                Event::Online(card, owner) => Some((card, owner)),
+                _ => None,
+            })?;
+            prefs.address_owner = Some(owner);
             if let Some(original) = &issued {
                 assert_eq!(
                     (&original.id, &original.encryption, &original.record),
                     (&card.id, &card.encryption, &card.record)
                 );
-                friend.send(original, Body::Ping);
-                wait_for(&link, |event| {
-                    matches!(event,Event::Incoming(Packet{from,body:Body::Ping}) if from.id==buddy.id && prefs.buddies.contains_key(&from.id)).then_some(())
-                })?;
+                if location == &alice_dir {
+                    Vault::unlock(&path, "local test password", false)?
+                        .0
+                        .export_backup(&backup, &prefs)?;
+                } else {
+                    friend.send(original, Body::Ping);
+                    wait_for(&link, |event| {
+                        matches!(event,Event::Incoming(Packet{from,body:Body::Ping}) if from.id==buddy.id && prefs.buddies.contains_key(&from.id)).then_some(())
+                    })?;
+                }
             } else {
                 issued = Some(card);
             }

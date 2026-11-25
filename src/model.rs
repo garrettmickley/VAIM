@@ -153,9 +153,13 @@ pub struct Buddy {
     pub group: String,
     pub accepted: bool,
 }
+pub type AddressOwner = (veilid_core::RecordKey, veilid_core::KeyPair);
+
 #[derive(Default, Serialize, Deserialize)]
 pub struct Settings {
     pub identity: Identity,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address_owner: Option<AddressOwner>,
     pub name: String,
     pub profile: String,
     pub profile_style: Style,

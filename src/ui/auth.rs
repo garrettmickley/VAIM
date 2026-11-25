@@ -11,6 +11,7 @@ pub(super) enum Page {
     Recover,
     Change,
     SaveKey,
+    Restore,
 }
 #[derive(Default)]
 pub(super) struct Form {
@@ -21,6 +22,8 @@ pub(super) struct Form {
     pending: Option<(Vault, Zeroizing<String>)>,
     saved: bool,
     screen_name: String,
+    backup: Option<PathBuf>,
+    use_recovery: bool,
 }
 impl App {
     pub fn from_profile(path: PathBuf, existing: Existing) -> Self {
@@ -55,9 +58,37 @@ impl App {
             Page::Recover => "Recover Profile",
             Page::Change => "Change Password",
             Page::SaveKey => "Save Your Recovery Key",
+            Page::Restore => "Restore Encrypted Backup",
         };
         ui.heading(title);
         ui.separator();
+        if page == Page::Setup && !self.legacy && ui.button("Restore Encrypted Backup…").clicked()
+        {
+            if let Some(backup) = rfd::FileDialog::new()
+                .add_filter("VAIM backup", &["vaimbackup"])
+                .pick_file()
+            {
+                self.auth = Form {
+                    page: Page::Restore,
+                    backup: Some(backup),
+                    ..Default::default()
+                };
+                self.issue.clear();
+                return;
+            }
+        }
+        if page == Page::Restore {
+            if let Some(name) = self.auth.backup.as_ref().and_then(|path| path.file_name()) {
+                ui.label(name.to_string_lossy());
+            }
+            ui.label("Sign off on the old computer before using this profile here.");
+            if ui
+                .checkbox(&mut self.auth.use_recovery, "Use recovery key")
+                .changed()
+            {
+                self.auth.password = Default::default();
+            }
+        }
         if page == Page::Setup && !self.legacy {
             ui.label("Screen Name");
             ui.text_edit_singleline(&mut self.prefs.name);
@@ -84,7 +115,7 @@ impl App {
         }
         let mut enter = false;
         if page == Page::SaveKey {
-            ui.label("Keep this key somewhere private. It can unlock this profile if you forget your password. It cannot restore a lost profile.");
+            ui.label("Keep this key somewhere private. It can unlock this profile if you forget your password. To move to another computer, keep an encrypted backup as well.");
             if let Some((_, key)) = &self.auth.pending {
                 if ui.button("Copy Recovery Key").clicked() {
                     ui.ctx().copy_text(key.to_string());
@@ -95,14 +126,20 @@ impl App {
         } else {
             enter = secret(
                 ui,
-                if page == Page::Unlock {
+                if page == Page::Restore {
+                    if self.auth.use_recovery {
+                        "Recovery key from the time of backup"
+                    } else {
+                        "Password from the time of backup"
+                    }
+                } else if page == Page::Unlock {
                     "Password"
                 } else {
                     "New password"
                 },
                 &mut self.auth.password,
             );
-            if page != Page::Unlock {
+            if !matches!(page, Page::Unlock | Page::Restore) {
                 ui.small("Use at least 12 characters.");
                 enter = secret(ui, "Confirm new password", &mut self.auth.confirmation);
             }
@@ -113,6 +150,7 @@ impl App {
             Page::Setup | Page::Recover => "Continue",
             Page::Change => "Save Password",
             Page::SaveKey => "Finish",
+            Page::Restore => "Restore Profile",
         };
         let ready = self.link.is_none() || self.signed;
         if ui.add_enabled(ready, Button::new(label)).clicked() || (ready && enter) {
@@ -127,8 +165,13 @@ impl App {
             };
             self.issue.clear();
         }
-        if matches!(page, Page::Change | Page::Recover) && ui.button("Cancel").clicked() {
+        if matches!(page, Page::Change | Page::Recover | Page::Restore)
+            && ui.button("Cancel").clicked()
+        {
             self.auth = Form::default();
+            if page == Page::Restore {
+                self.auth.page = Page::Setup;
+            }
             self.issue.clear();
         }
         if !self.issue.is_empty() {
@@ -148,6 +191,26 @@ impl App {
             );
         }
         match page {
+            Page::Restore => {
+                ensure!(
+                    !self.signed && !self.legacy && self.link.is_none(),
+                    "Restore on a new installation."
+                );
+                let backup = self
+                    .auth
+                    .backup
+                    .as_ref()
+                    .ok_or_else(|| anyhow::anyhow!("Choose a backup first."))?;
+                Vault::restore_backup(
+                    backup,
+                    &self.path,
+                    &self.auth.password,
+                    self.auth.use_recovery,
+                )?;
+                self.auth = Form::default();
+                self.issue = "Profile restored. Sign on with your password or choose Use Recovery Key to set a new one.".into();
+                return Ok(());
+            }
             Page::Unlock => {
                 let (vault, prefs) = Vault::unlock(&self.path, &self.auth.password, false)?;
                 if !self.signed {

@@ -180,6 +180,7 @@ impl App {
             self.path.parent().unwrap().into(),
             self.prefs.identity.clone(),
             self.prefs.name.clone(),
+            self.prefs.address_owner.clone(),
         ));
     }
     fn stop(&mut self) {
@@ -250,7 +251,11 @@ impl App {
                     break;
                 }
                 _ if !self.signed => (),
-                Event::Online(c) => {
+                Event::Online(c, address) => {
+                    if self.prefs.address_owner.as_ref() != Some(&address) {
+                        self.prefs.address_owner = Some(address);
+                        self.persist();
+                    }
                     self.me = Some(c);
                     self.status = "Online".into();
                     self.quiet_until = Instant::now() + Duration::from_secs(30);
@@ -444,6 +449,23 @@ impl App {
                     }
                 }
                 if !self.demo {
+                    if ui.button("Back Up Profile…").clicked() {
+                        ui.close_menu();
+                        if self.prefs.address_owner.is_none() {
+                            self.issue = "Wait for VAIM to come online once before making your first backup.".into();
+                        } else if let Some(path) = rfd::FileDialog::new()
+                            .add_filter("VAIM backup", &["vaimbackup"])
+                            .set_file_name("VAIM Profile.vaimbackup")
+                            .save_file()
+                        {
+                            if let Some(vault) = &self.vault {
+                                self.issue = match vault.export_backup(&path, &self.prefs) {
+                                    Ok(()) => format!("Encrypted backup saved to {}.", path.display()),
+                                    Err(e) => e.to_string(),
+                                };
+                            }
+                        }
+                    }
                     if ui.button("Lock VAIM").clicked() {
                         self.lock_session();
                         ui.close_menu();

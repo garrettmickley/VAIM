@@ -8,8 +8,14 @@ use chacha20poly1305::{
     KeyInit, XChaCha20Poly1305,
 };
 use serde::{Deserialize, Serialize};
-use std::{fs, io::Write, path::Path};
+use std::{
+    fs,
+    io::{Read, Write},
+    path::Path,
+};
 use zeroize::Zeroizing;
+
+const MAX_BACKUP_BYTES: u64 = 64 * 1024 * 1024;
 
 type Secret = Zeroizing<[u8; 32]>;
 #[derive(Clone, Serialize, Deserialize)]
@@ -116,7 +122,10 @@ impl Vault {
         ))
     }
     pub fn unlock(path: &Path, credential: &str, recover: bool) -> Result<(Self, Settings)> {
-        let env: Envelope = serde_json::from_slice(&fs::read(path)?)?;
+        Self::decrypt(&fs::read(path)?, credential, recover)
+    }
+    fn decrypt(bytes: &[u8], credential: &str, recover: bool) -> Result<(Self, Settings)> {
+        let env: Envelope = serde_json::from_slice(bytes)?;
         ensure!(env.vaim_vault == 1, "Unsupported VAIM profile version");
         let slots = env.slots;
         let raw = if recover {
@@ -152,6 +161,40 @@ impl Vault {
         })
     }
     pub fn save(&self, path: &Path, settings: &Settings) -> Result<()> {
+        self.write(path, settings, false)
+    }
+
+    pub fn export_backup(&self, path: &Path, settings: &Settings) -> Result<()> {
+        ensure!(
+            settings.address_owner.is_some(),
+            "Wait for VAIM to come online once before making your first backup."
+        );
+        self.write(path, settings, true)
+    }
+
+    pub fn restore_backup(
+        source: &Path,
+        destination: &Path,
+        credential: &str,
+        recovery: bool,
+    ) -> Result<()> {
+        let file = fs::File::open(source).context("Could not open the backup")?;
+        ensure!(file.metadata()?.is_file(), "Choose a VAIM backup file.");
+        let mut bytes = Vec::new();
+        file.take(MAX_BACKUP_BYTES + 1).read_to_end(&mut bytes)?;
+        ensure!(
+            bytes.len() as u64 <= MAX_BACKUP_BYTES,
+            "Backup exceeds the 64 MiB limit."
+        );
+        let (vault, settings) = Self::decrypt(&bytes, credential, recovery)?;
+        ensure!(
+            settings.address_owner.is_some(),
+            "This file does not contain a portable VAIM address."
+        );
+        vault.write(destination, &settings, true)
+    }
+
+    fn write(&self, path: &Path, settings: &Settings, create_new: bool) -> Result<()> {
         let plain = Zeroizing::new(serde_json::to_vec(settings)?);
         let env = Envelope {
             vaim_vault: 1,
@@ -168,7 +211,17 @@ impl Vault {
             check.profile.open(&self.key, &check.slots.profile_aad()?)?[..] == plain[..],
             "Profile verification failed"
         );
-        tmp.persist(path)?;
+        if create_new {
+            ensure!(
+                tmp.as_file().metadata()?.len() <= MAX_BACKUP_BYTES,
+                "Backup exceeds the 64 MiB limit."
+            );
+            tmp.persist_noclobber(path).context(
+                "Could not create the file. Choose a new location if a file already exists.",
+            )?;
+        } else {
+            tmp.persist(path)?;
+        }
         Ok(())
     }
 }
@@ -177,6 +230,48 @@ impl Vault {
 mod tests {
     use super::*;
     use crate::model::Identity;
+    #[test]
+    fn backup_round_trip_and_failed_imports() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let source = dir.path().join("profile.vaimbackup");
+        let destination = dir.path().join("restored.json");
+        let public = crate::model::encode(&[7; 32]);
+        let secret = crate::model::encode(&[9; 32]);
+        let record = format!("VLD0:{public}");
+        let mut profile = Settings {
+            name: "Transfer test".into(),
+            address_owner: Some((record.parse()?, format!("VLD0:{public}:{secret}").parse()?)),
+            ..Default::default()
+        };
+        let friend = Identity::default().card(record, "Backup buddy".into());
+        profile.add(friend, "Bandmates", true)?;
+        profile.away.insert("Dinner".into(), "Back at 8".into());
+        let (vault, recovery) = Vault::create("my profile password")?;
+        vault.export_backup(&source, &profile)?;
+        let bytes = fs::read(&source)?;
+        assert!(!String::from_utf8_lossy(&bytes).contains(&secret));
+        assert!(!String::from_utf8_lossy(&bytes).contains("Bandmates"));
+        assert!(vault.export_backup(&source, &profile).is_err());
+        assert_eq!(fs::read(&source)?, bytes);
+        assert!(Vault::restore_backup(&source, &destination, "incorrect", false).is_err());
+        let mut damaged: Envelope = serde_json::from_slice(&bytes)?;
+        damaged.profile.data[0] ^= 1;
+        let damaged_path = dir.path().join("damaged");
+        fs::write(&damaged_path, serde_json::to_vec(&damaged)?)?;
+        assert!(Vault::restore_backup(&damaged_path, &destination, &recovery, true).is_err());
+        assert!(!destination.exists());
+        Vault::restore_backup(&source, &destination, &recovery, true)?;
+        let restored = Vault::unlock(&destination, "my profile password", false)?.1;
+        assert_eq!(
+            serde_json::to_value(&restored)?,
+            serde_json::to_value(&profile)?
+        );
+        let previous = fs::read(&destination)?;
+        assert!(Vault::restore_backup(&source, &destination, &recovery, true).is_err());
+        assert_eq!(fs::read(&destination)?, previous);
+        Ok(())
+    }
+
     #[test]
     fn migration_and_key_lifecycle() -> Result<()> {
         let dir = tempfile::tempdir()?;

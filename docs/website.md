@@ -18,6 +18,8 @@ VAIM is built for live conversations, so you both need to be signed on to exchan
 
 *Modern privacy, analog soul.*
 
+When you move to a new computer, you can take your screen name, Buddy List, and saved away messages with you in an encrypted backup. Restore the file during setup and your friends can still reach you using the invites they already have.
+
 ## Coming soon
 
 I’m testing the first version of VAIM now. If you’d like to give it a try, leave your email below and I’ll let you know when it’s ready to download.

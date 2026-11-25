@@ -48,6 +48,16 @@ VAIM listens for the computer’s session-lock event on macOS, Windows, and Linu
 
 Use **My AIM → Change Password…** while signed on to choose a new password. You’ll need your current password. If you forget it, choose **Use Recovery Key** on the unlock screen, enter the key and a new password, and save the replacement key. The old key stops working for the updated profile. Anyone with both your recovery key and profile file can unlock it. If you lose both your password and key, VAIM cannot reset them for you. A recovery key alone cannot restore the profile on a lost computer.
 
+## Back up your profile or move to a new computer
+
+On the old computer, sign on and choose **My AIM → Back Up Profile…**. If this is your first backup since updating VAIM, wait for **Online** so VAIM can include the address your buddies already use. Choose a new filename and save the `.vaimbackup` file somewhere you can reach from the new computer, such as a USB drive. Save another copy after important changes to your Buddy List.
+
+The backup includes your identity, Buddy List and groups, pending requests, blocked buddies, saved away messages, and preferences. Conversations and drafts last only for the current session. The file is encrypted with the password and recovery key you had when you made it. Keep those credentials separate from the file. Later password changes apply to future backups.
+
+Sign off on the old computer. On the new one, open the updated VAIM and choose **Restore Encrypted Backup…** on the first setup screen, before creating a profile. Select the file, enter the password you used when you backed up, and click **Restore Profile**. You can also select **Use recovery key** and enter the key from that time. After restoring, sign on with the backup password or use the recovery key to set a new password. Your existing friends can reach you through their original invites.
+
+Restore is available on a fresh installation with no local profile. Use the moved identity on one computer at a time. Both copies own the same address, and VAIM sends messages to whichever route that address currently publishes. Buddy List changes made on one computer stay on that computer until you make another backup.
+
 ## Organize your Buddy List
 
 To move a friend into a group, click **List Setup**, select their name, then choose **Move to Group…**. Enter a group name and click **Move Buddy**. Switch back to **Online** to open conversations by double-clicking. The arrow beside a group folds or expands its list.
@@ -60,4 +70,4 @@ To block someone, right-click their name (Control-click on a Mac) and choose **B
 
 **My buddy is pending, or Send is unavailable.** Have both people check their own connection first. For a pending buddy, the person who shared the invite needs to accept the request in their Buddy List. For an existing buddy, both apps need to be online and the message box needs to contain text. An away buddy can still receive your IM. After Wi-Fi drops or a computer wakes from sleep, leave the window open so your draft stays available while VAIM reconnects.
 
-**I changed my screen name or moved to another Mac.** On the same computer, you can enter a new screen name at sign-on and keep your buddies. Your local profile holds the identity behind that name, along with your Buddy List, saved away messages, and preferences. Starting fresh on another Mac creates a new identity, even if you type the same name. Exchange a new invite so friends can reach you there. Keep your profile files private and share only the invite from **Copy My Invite**.
+**I changed my screen name.** On the same computer, you can enter a new screen name at sign-on and keep your buddies. Your local profile holds the identity behind that name, along with your Buddy List, saved away messages, and preferences. To keep that identity on another computer, restore your encrypted backup during setup. Keep your profile files private and share only the invite from **Copy My Invite**.

@@ -14,7 +14,7 @@ Choose a screen name, create a local password, and save the offline recovery key
 
 ## What stays on the computer
 
-The profile stores your identity keys, buddies, pending requests, groups, saved away messages, and preferences. The password-protected build encrypts the local profile using Argon2id and XChaCha20-Poly1305. Store the recovery key separately from the profile. Losing the local profile means creating a new identity and exchanging invites again. Share the invite produced by the app. Keep the profile directory private.
+The profile stores your identity keys, buddies, pending requests, groups, saved away messages, and preferences. The password-protected build encrypts the local profile using Argon2id and XChaCha20-Poly1305. Store the recovery key separately from the profile. Choose **My AIM → Back Up Profile…** to export an encrypted snapshot including the owner key for your Veilid address. On a fresh installation, choose **Restore Encrypted Backup…** before creating a profile. Use the password or recovery key from when you exported it. Share the invite produced by the app. Keep the profile directory private.
 
 Closing an IM window keeps the conversation for this session. Signing off or quitting clears local transcripts and drafts. A peer’s copy follows that peer’s session. A check mark beside an outgoing IM means the receiving application acknowledged it. An unconfirmed IM can be retried using its original message ID.
 
@@ -22,7 +22,7 @@ The embedded Veilid node publishes a private route in a persistent network addre
 
 ## Build and acceptance
 
-Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network, exchanges an invite and an IM, and waits for a receipt. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network. Run `cargo test --locked restart_preserves_invite -- --ignored --nocapture` on the public network to check that a buddy can still reach a migrated profile using its original invite.
+Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network, exchanges an invite and an IM, and waits for a receipt. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network. Run `cargo test --locked restart_preserves_invite -- --ignored --nocapture` on the public network to check that a buddy can still reach a migrated profile using its original invite after an encrypted backup is restored into a fresh data directory.
 
 To check system locking on a desktop, sign on with a test profile, set an away message, and leave two IM windows open with drafts. Lock and unlock the computer. VAIM should ask for its own password and hide both windows. Have a buddy send an IM while VAIM is locked and confirm they receive the away reply. Unlock VAIM and check that the message and drafts are there. Sign off and back on to check that the conversations and drafts have cleared.
 
