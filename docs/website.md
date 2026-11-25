@@ -20,6 +20,14 @@ VAIM is built for live conversations, so you both need to be signed on to exchan
 
 When you move to a new computer, you can take your screen name, Buddy List, and saved away messages with you in an encrypted backup. Restore the file during setup and your friends can still reach you using the invites they already have.
 
+## Under the hood
+
+I wrote the desktop app in Rust. The Buddy List and IM windows use egui, a Rust library that lets me draw the controls myself. That’s how the little toolbar above your message can look like something from the Windows XP days even when you’re typing on a Mac. The eframe framework runs the interface, Rodio plays the buddy sounds, and Tokio handles network work in the background so you can keep typing while VAIM looks up a friend.
+
+I chose Veilid because I wanted two friends to be able to find each other again without either of them having to run a server. Each copy of VAIM runs its own Veilid node. Seanald’s invite gives your app the key to a record in Veilid’s distributed hash table. Think of it as a place where his app can post its current private route. If his laptop goes to sleep at home and wakes up on another network, his app can publish a fresh route in that same record. Your copy of VAIM already knows where to look.
+
+VAIM also signs each message with your Ed25519 key and encrypts the signed packet for your buddy. At the other end, Seanald’s app opens the packet and checks the signature against the identity from your invite. The check mark in your IM window comes from a separate acknowledgment his app sends back.
+
 ## Coming soon
 
 I’m testing the first version of VAIM now. If you’d like to give it a try, leave your email below and I’ll let you know when it’s ready to download.
