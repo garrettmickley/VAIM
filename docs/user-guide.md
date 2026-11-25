@@ -12,7 +12,11 @@ If you already have an alpha profile, choose a password under **Protect Your Exi
 
 If macOS says it can’t verify the developer, first confirm you received the alpha from a source you trust. After attempting to open it, go to **System Settings → Privacy & Security**, find the notice for VAIM, and choose **Open Anyway**. If your Mac specifically reports malware or damage, stop there. [Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445)
 
-The packaged alpha currently comes in the two Mac editions above. Windows and Linux build instructions are in the [project README](../README.md).
+## Run VAIM on Windows
+
+On a Windows x64 PC, right-click `VAIM-Windows-x64.zip` in File Explorer and choose **Extract All**. Open the extracted folder and double-click **vaim.exe**. Choose a screen name and local password, save your recovery key, and finish setup. Once your status reads **Online**, you can invite a friend.
+
+For Linux build instructions, see the [project README](../README.md).
 
 ## Add your first buddy
 

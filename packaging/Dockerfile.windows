@@ -5,6 +5,10 @@ ENV CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
 WORKDIR /work
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
+# The messenger only needs Veilid's rlib. Its standalone DLL exceeds the PE export limit.
+RUN cargo fetch --locked --target x86_64-pc-windows-gnu && \
+    sed -i '/^crate-type = \[/,/^]/ { /"cdylib",/d; /"staticlib",/d; }' \
+        "$CARGO_HOME"/registry/src/*/veilid-core-0.5.8/Cargo.toml
 RUN --mount=type=cache,id=vaim-mingw,target=/work/target cargo build --locked --release --target x86_64-pc-windows-gnu -j 1 --config 'profile.release.package.veilid-core.opt-level=0' --config 'profile.release.package.veilid-core.codegen-units=256' && zip -j /VAIM-Windows-x64.zip target/x86_64-pc-windows-gnu/release/vaim.exe
 FROM scratch AS package
 COPY --from=builder /VAIM-Windows-x64.zip /
