@@ -339,23 +339,54 @@ mod tests {
     #[ignore = "requires public Veilid connectivity and persistent table storage"]
     fn restart_preserves_invite() -> Result<()> {
         let dir = tempfile::tempdir()?;
-        let identity = Identity::default();
-        let mut issued = None;
-        for name in ["First name", "Renamed"] {
-            let mut link = Link::start(dir.path().to_owned(), identity.clone(), name.into());
-            let card = wait_for(&link, |event| {
-                if let Event::Online(card) = event {
-                    Some(card)
-                } else {
-                    None
-                }
-            })?;
-            eprintln!("{name} is online");
-            let address = (card.id, card.encryption, card.record);
-            if let Some(original) = &issued {
-                assert_eq!(original, &address);
+        use crate::{
+            model::Settings,
+            vault::{Existing, Vault},
+        };
+        let alice_dir = dir.path().join("alice");
+        std::fs::create_dir_all(&alice_dir)?;
+        let path = alice_dir.join("profile.json");
+        let online = |event| {
+            if let Event::Online(card) = event {
+                Some(card)
             } else {
-                issued = Some(address);
+                None
+            }
+        };
+        let mut friend = Link::start(
+            dir.path().join("friend"),
+            Identity::default(),
+            "Friend".into(),
+        );
+        let buddy = wait_for(&friend, online)?;
+        let mut prefs = Settings {
+            name: "First name".into(),
+            ..Default::default()
+        };
+        prefs.add(buddy.clone(), "Friends", true)?;
+        std::fs::write(&path, serde_json::to_vec(&prefs)?)?;
+        let mut issued = None::<Card>;
+        for name in ["First name", "Renamed"] {
+            if issued.is_some() {
+                let Existing::Legacy(old) = crate::vault::inspect(&path)? else {
+                    anyhow::bail!("Expected old alpha profile")
+                };
+                Vault::create("local test password")?.0.save(&path, &old)?;
+                prefs = Vault::unlock(&path, "local test password", false)?.1;
+            }
+            let mut link = Link::start(alice_dir.clone(), prefs.identity.clone(), name.into());
+            let card = wait_for(&link, online)?;
+            if let Some(original) = &issued {
+                assert_eq!(
+                    (&original.id, &original.encryption, &original.record),
+                    (&card.id, &card.encryption, &card.record)
+                );
+                friend.send(original, Body::Ping);
+                wait_for(&link, |event| {
+                    matches!(event,Event::Incoming(Packet{from,body:Body::Ping}) if from.id==buddy.id && prefs.buddies.contains_key(&from.id)).then_some(())
+                })?;
+            } else {
+                issued = Some(card);
             }
             link.stop();
             let deadline = Instant::now() + Duration::from_secs(30);
@@ -369,6 +400,7 @@ mod tests {
                 }
             }
         }
+        friend.stop();
         Ok(())
     }
 }

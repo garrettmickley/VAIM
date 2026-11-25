@@ -1,9 +1,12 @@
+mod auth;
 use crate::model::Style;
+use crate::vault::Vault;
 use crate::{
     classic::*,
     model::*,
     network::{Event, Link},
 };
+use auth::{Form, Page};
 use eframe::egui::*;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -41,6 +44,10 @@ enum Dialog {
 pub struct App {
     path: PathBuf,
     prefs: Settings,
+    vault: Option<Vault>,
+    auth: Form,
+    locked: bool,
+    legacy: bool,
     setup_list: bool,
     demo: bool,
     signed: bool,
@@ -69,6 +76,10 @@ impl App {
         Self {
             path,
             prefs,
+            vault: None,
+            auth: Form::default(),
+            locked: false,
+            legacy: false,
             setup_list: false,
             demo: false,
             signed: false,
@@ -134,8 +145,17 @@ impl App {
             );
         }
     }
+    fn save_profile(&self) -> anyhow::Result<()> {
+        if self.demo {
+            return Ok(());
+        }
+        self.vault
+            .as_ref()
+            .ok_or_else(|| anyhow::anyhow!("Unlock your profile first"))?
+            .save(&self.path, &self.prefs)
+    }
     fn persist(&mut self) {
-        if let Err(e) = self.prefs.save(&self.path) {
+        if let Err(e) = self.save_profile() {
             self.issue = format!("Could not save your settings: {e}");
         }
     }
@@ -145,7 +165,7 @@ impl App {
             self.issue = "Choose a screen name of 1–64 bytes.".into();
             return;
         }
-        if let Err(e) = self.prefs.save(&self.path) {
+        if let Err(e) = self.save_profile() {
             self.issue = e.to_string();
             return;
         }
@@ -178,6 +198,15 @@ impl App {
         self.dialog = None;
         self.issue.clear();
         self.invite.clear();
+        self.away_title.clear();
+        self.away_text.clear();
+        self.group = "Buddies".into();
+        self.vault = None;
+        self.auth = Form::default();
+        self.locked = false;
+        if !self.demo {
+            self.prefs = Settings::default();
+        }
     }
     fn send(&self, id: &str, b: Body) {
         if self.me.is_some() {
@@ -411,6 +440,16 @@ impl App {
                 ] {
                     if ui.button(title).clicked() {
                         self.dialog = Some(d);
+                        ui.close_menu();
+                    }
+                }
+                if !self.demo {
+                    if ui.button("Lock VAIM").clicked() {
+                        self.lock_session();
+                        ui.close_menu();
+                    }
+                    if ui.button("Change Password…").clicked() {
+                        self.auth.page = Page::Change;
                         ui.close_menu();
                     }
                 }
@@ -958,6 +997,27 @@ fn style_picker(ui: &mut Ui, s: &mut Style) -> bool {
 }
 impl eframe::App for App {
     fn update(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+        let was_signed = self.signed;
+        if crate::session_lock::take() && !self.demo {
+            if self.signed {
+                self.lock_session();
+            } else {
+                self.auth = Form::default();
+                match crate::vault::inspect(&self.path) {
+                    Ok(crate::vault::Existing::Legacy(prefs)) => {
+                        self.prefs = prefs;
+                        self.auth.page = Page::Setup;
+                    }
+                    Ok(crate::vault::Existing::New) => {
+                        self.prefs = Settings::default();
+                        self.auth.page = Page::Setup;
+                    }
+                    _ => {
+                        self.prefs = Settings::default();
+                    }
+                }
+            }
+        }
         self.poll();
         if ctx.input(|i| i.viewport().close_requested())
             && self.link.is_some()
@@ -975,7 +1035,9 @@ impl eframe::App for App {
         }
 
         ctx.request_repaint_after(Duration::from_millis(200));
-        let title = if self.signed {
+        let title = if self.locked {
+            "VAIM — Locked".into()
+        } else if self.signed {
             format!("{}’s Buddy List — VAIM", self.prefs.name)
         } else {
             "VAIM — Sign On".into()
@@ -985,7 +1047,14 @@ impl eframe::App for App {
             self.window_title = title;
         }
         CentralPanel::default().show(ctx, |ui| {
+            if !self.demo && (!self.signed || self.locked || self.auth.page != Page::Unlock) {
+                ScrollArea::vertical().show(ui, |ui| self.auth_screen(ui));
+                return;
+            }
             if self.signed {
+                if crate::session_lock::UNAVAILABLE.load(std::sync::atomic::Ordering::Acquire) {
+                    ui.small("System lock detection unavailable. Use My AIM → Lock VAIM.");
+                }
                 self.list(ui);
             } else {
                 banner(ui, true);
@@ -1016,9 +1085,13 @@ impl eframe::App for App {
                 ui.label(&self.issue);
             }
         });
-        if self.signed {
+        if self.signed && !self.locked && self.auth.page == Page::Unlock {
             self.dialog(ctx);
             self.windows(ctx);
+        }
+        if was_signed && !self.signed {
+            // Discard editor undo histories along with the signed-off session.
+            ctx.data_mut(|data| data.clear());
         }
     }
 }
@@ -1033,6 +1106,7 @@ mod tests {
         a.me = Some(a.prefs.identity.card(record.clone(), "Local".into()));
         let peer = Identity::default().card(record, "Friend".into());
         a.prefs.add(peer.clone(), "Friends", true).unwrap();
+        a.vault = Some(Vault::create("test password").unwrap().0);
         a.prefs.muted = true;
         a.signed = true;
         (dir, a, peer)
@@ -1087,8 +1161,9 @@ mod tests {
         a.persist();
         a.stop();
         assert!(a.chats.is_empty() && a.me.is_none());
-        assert!(Settings::load(&a.path)
+        assert!(Vault::unlock(&a.path, "test password", false)
             .unwrap()
+            .1
             .buddies
             .contains_key(&peer.id));
         assert!(!std::fs::read_to_string(&a.path)

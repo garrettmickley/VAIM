@@ -6,7 +6,9 @@ VAIM is a desktop instant messenger for catching a friend while you’re both on
 
 1. Open the Apple menu and choose **About This Mac**. If you see **Chip** followed by an Apple chip name, use `VAIM-macOS-arm64.zip`. If you see **Processor** followed by an Intel name, use `VAIM-macOS-x86_64.zip`. Each friend should choose the ZIP for their own Mac.
 2. Double-click the ZIP in Finder, then drag **VAIM.app** into **Applications** and open it. The app includes the software it needs to connect to Veilid. You can skip installing Rust, Docker, or a separate Veilid service.
-3. Type the name you’d like your friends to see in **Screen Name**, then click **Sign On**. VAIM creates your identity on this computer without asking for an email address or password. Give it time to connect. When you see **Online** beside your screen name, you’re ready to invite someone.
+3. Enter a screen name and choose a local password of at least 12 characters. Click **Continue**, save the recovery key in a private place such as your password manager, then confirm and click **Finish**. On later launches, enter your password and click **Sign On**. When you see **Online**, you can invite a friend.
+
+If you already have an alpha profile, choose a password under **Protect Your Existing Profile** and save the recovery key. Finishing setup encrypts your existing identity and Buddy List in place, so friends can keep using their original invites. Older backups made before the upgrade may still contain readable keys. A build that opens straight to the old screen-name-only sign-on predates this feature.
 
 If macOS says it can’t verify the developer, first confirm you received the alpha from a source you trust. After attempting to open it, go to **System Settings → Privacy & Security**, find the notice for VAIM, and choose **Open Anyway**. If your Mac specifically reports malware or damage, stop there. [Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445)
 
@@ -37,6 +39,14 @@ Closing an IM window keeps its conversation and draft available until you sign o
 Click **Away…** at the bottom of the Buddy List. Give the message a **Name** you’ll recognize later, such as “Dinner,” then type what you want your friends to read, such as “Back around eight.” Click **Save and Go Away**. You can still receive IMs. Each buddy gets your automatic reply the first time they message you during that away period. Click **I’m Back** when you return. Next time, you can pick “Dinner” from **Saved messages**.
 
 For something you’d like buddies to see whenever you’re online, choose **My AIM → Edit Profile…**, pick a buddy icon, write a little about yourself, and click **Save Profile**. To read a friend’s profile or away message, select their name and click **Get Info**. You can silence the arrival, departure, and IM sounds under **My AIM → Mute sounds**.
+
+## Lock VAIM or recover your password
+
+Choose **My AIM → Lock VAIM** before stepping away. The Buddy List and IM windows disappear, but you stay online. Friends can still send messages and receive your away reply. Enter your password and click **Unlock** to return to your conversations and drafts. Setting an away message alone leaves the windows visible. Signing off or quitting clears the session.
+
+VAIM listens for the computer’s session-lock event on macOS, Windows, and Linux desktops that report locking through systemd-logind. If your Linux desktop does not report those events, use **Lock VAIM** before you leave. While VAIM is locked and online it still keeps the information needed to receive messages in memory.
+
+Use **My AIM → Change Password…** while signed on to choose a new password. You’ll need your current password. If you forget it, choose **Use Recovery Key** on the unlock screen, enter the key and a new password, and save the replacement key. The old key stops working for the updated profile. Anyone with both your recovery key and profile file can unlock it. If you lose both your password and key, VAIM cannot reset them for you. A recovery key alone cannot restore the profile on a lost computer.
 
 ## Organize your Buddy List
 

@@ -10,11 +10,11 @@ Run `cargo run --locked -- --demo` for an offline Buddy List with three sample f
 
 Run `cargo run --locked` for the real client. On Ubuntu 24.04 the build requires the development packages listed in the desktop workflow. macOS requires Xcode Command Line Tools. Windows uses the MSVC Rust toolchain and Visual Studio C++ Build Tools.
 
-Choose a screen name and click **Sign On**. Once the status reads **Online**, open **Add Buddy → Copy My Invite** and give the invite to a friend through a channel you already use. They paste it into Add Buddy on their computer. Accept their request in your Buddy List. Both people need to be signed on for live IMs. Use **My AIM → Edit Profile** to set a buddy icon and formatted profile, or **Away…** to save a named away message. Press Enter to send an IM and Shift+Enter for a new line.
+Choose a screen name, create a local password, and save the offline recovery key. Returning users enter their password to sign on. Once the status reads **Online**, open **Add Buddy → Copy My Invite** and give the invite to a friend through a channel you already use. They paste it into Add Buddy on their computer. Accept their request in your Buddy List. Both people need to be signed on for live IMs. Use **My AIM → Edit Profile** to set a buddy icon and formatted profile, or **Away…** to save a named away message. Press Enter to send an IM and Shift+Enter for a new line.
 
 ## What stays on the computer
 
-The profile stores your identity keys, buddies, pending requests, groups, saved away messages, and preferences. Anyone with access to your profile can use your identity. Losing the local profile means creating a new identity and exchanging invites again. Share the invite produced by the app. Keep the profile directory private.
+The profile stores your identity keys, buddies, pending requests, groups, saved away messages, and preferences. The password-protected build encrypts the local profile using Argon2id and XChaCha20-Poly1305. Store the recovery key separately from the profile. Losing the local profile means creating a new identity and exchanging invites again. Share the invite produced by the app. Keep the profile directory private.
 
 Closing an IM window keeps the conversation for this session. Signing off or quitting clears local transcripts and drafts. A peer’s copy follows that peer’s session. A check mark beside an outgoing IM means the receiving application acknowledged it. An unconfirmed IM can be retried using its original message ID.
 
@@ -22,7 +22,9 @@ The embedded Veilid node publishes a private route in a persistent network addre
 
 ## Build and acceptance
 
-Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network, exchanges an invite and an IM, and waits for a receipt. It requires network connectivity. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network.
+Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network, exchanges an invite and an IM, and waits for a receipt. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network. Run `cargo test --locked restart_preserves_invite -- --ignored --nocapture` on the public network to check that a buddy can still reach a migrated profile using its original invite.
+
+To check system locking on a desktop, sign on with a test profile, set an away message, and leave two IM windows open with drafts. Lock and unlock the computer. VAIM should ask for its own password and hide both windows. Have a buddy send an IM while VAIM is locked and confirm they receive the away reply. Unlock VAIM and check that the message and drafts are there. Sign off and back on to check that the conversations and drafts have cleared.
 
 The desktop workflow builds a macOS app archive, a per-user Windows installer, and an Ubuntu 24.04 Debian package on native runners. For a local macOS release build, run `cargo build --release --locked` followed by `sh packaging/macos.sh`. Packages appear in `dist`. macOS packages use ad hoc signing. With a running Docker engine, `docker build -f packaging/Dockerfile.linux --output type=local,dest=dist .` builds the Ubuntu package for the engine’s architecture. The equivalent command with `packaging/Dockerfile.windows` builds a portable Windows x64 ZIP. The native Windows workflow produces the installer.
 

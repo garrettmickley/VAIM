@@ -1,0 +1,25 @@
+# VAIM — Veilid Analog Instant Messenger
+
+I miss opening my buddy list and seeing who was around. Sometimes I’d catch a friend I hadn’t talked to in weeks. Sometimes I’d check their away message and find a song lyric that told me exactly how their afternoon was going. A little window in the corner of my desktop was enough to start a conversation.
+
+That’s why I built VAIM. It’s a desktop instant messenger modeled on the Windows XP-era version of AIM. You pick a screen name, add your friends, and double-click a buddy to open an IM. You can choose a font color your friends will recognize, hear someone sign on while you’re doing something else, and put up an away message when you step out.
+
+I wanted that experience back, and I wanted it to work without a company running the chat service. So I built VAIM in Rust and used Veilid, a decentralized network, to connect people.
+
+## How it works
+
+The first time you sign on, you choose a screen name and a local password. VAIM creates your identity on your computer and encrypts your saved profile, including your Buddy List. Your password unlocks that profile on your device. There’s no central account or email signup. You also get an offline recovery key to keep somewhere private in case you forget your password.
+
+Say you want to add your friend Sam. You click **Add Buddy**, copy your invite, and send it to Sam through a channel you already use. Sam pastes it into VAIM, and you get a buddy request to accept. You only need to make that introduction once. The next time you’re both signed on, you can see each other in your buddy lists and start chatting.
+
+When you send Sam a message, VAIM encrypts it so Sam’s app can open it. Other computers on the Veilid network help carry it there without needing to read it. There’s no central VAIM server collecting everyone’s messages. When a check mark appears beside your IM, you know it reached Sam’s app.
+
+VAIM is built for live conversations, so you both need to be signed on to exchange messages. If Sam puts up an away message, you can still send an IM and get an automatic reply. Lock VAIM when you step away and your conversations will be waiting when you unlock it. Signing off clears the conversation on your computer. Your buddy list, preferences, and favorite away messages stay there for next time.
+
+*Modern privacy, analog soul.*
+
+## Coming soon
+
+I’m testing the first version of VAIM now. If you’d like to give it a try, leave your email below and I’ll let you know when it’s ready to download.
+
+**Notify me when VAIM launches**

@@ -2,7 +2,9 @@
 mod classic;
 mod model;
 mod network;
+mod session_lock;
 mod ui;
+mod vault;
 use anyhow::{Context, Result};
 use eframe::egui;
 use std::{fs, path::PathBuf};
@@ -28,8 +30,9 @@ fn main() -> Result<()> {
         .open(dir.join("session.lock"))?;
     fs2::FileExt::try_lock_exclusive(&lock).context("VAIM already has this profile open")?;
     let path = dir.join("profile.json");
-    let prefs = model::Settings::load(&path).context("Cannot read VAIM profile")?;
-    let mut app = ui::App::new(path, prefs);
+    let existing = vault::inspect(&path).context("Cannot read VAIM profile")?;
+    let mut app = ui::App::from_profile(path, existing);
+    let watch_lock = preview.is_none();
     if preview.is_some() {
         app.preview();
     }
@@ -43,6 +46,9 @@ fn main() -> Result<()> {
         "VAIM — Sign On",
         options,
         Box::new(move |cc| {
+            if watch_lock {
+                session_lock::install(&cc.egui_ctx);
+            }
             classic::theme(&cc.egui_ctx);
             Ok(Box::new(app))
         }),

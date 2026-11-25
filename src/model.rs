@@ -4,12 +4,7 @@ use crypto_box::{PublicKey, SecretKey};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use rand::rngs::OsRng;
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    io::Write,
-    path::Path,
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub fn encode(b: &[u8]) -> String {
     B64.encode(b)
@@ -23,7 +18,7 @@ pub fn token() -> String {
     encode(&rand::random::<[u8; 16]>())
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize, zeroize::ZeroizeOnDrop)]
 pub struct Identity {
     signing: [u8; 32],
     encryption: [u8; 32],
@@ -173,24 +168,6 @@ pub struct Settings {
     pub style: Style,
 }
 impl Settings {
-    pub fn load(path: &Path) -> Result<Self> {
-        match fs::read(path) {
-            Ok(b) => Ok(serde_json::from_slice(&b)?),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(e) => Err(e.into()),
-        }
-    }
-    pub fn save(&self, path: &Path) -> Result<()> {
-        let mut f = tempfile::NamedTempFile::new_in(
-            path.parent()
-                .ok_or_else(|| anyhow!("Missing profile directory"))?,
-        )?;
-        serde_json::to_writer(&mut f, self)?;
-        f.flush()?;
-        f.as_file().sync_all()?;
-        f.persist(path)?;
-        Ok(())
-    }
     pub fn add(&mut self, card: Card, group: &str, accepted: bool) -> Result<()> {
         if self.blocked.contains(&card.id) {
             bail!("Unblock this buddy first")
@@ -226,13 +203,5 @@ mod tests {
         assert!(b.unpack(&bytes).is_err());
         let forged = a.pack(&bob, bob.clone(), Body::Ping).unwrap();
         assert!(b.unpack(&forged).is_err());
-    }
-    #[test]
-    fn corrupt_profile_is_not_replaced() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("profile.json");
-        fs::write(&path, b"broken").unwrap();
-        assert!(Settings::load(&path).is_err());
-        assert_eq!(fs::read(path).unwrap(), b"broken");
     }
 }

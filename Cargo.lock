@@ -5073,8 +5073,11 @@ name = "vaim"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "argon2",
  "base64",
+ "chacha20poly1305",
  "crypto_box",
+ "dbus",
  "directories",
  "ed25519-dalek 2.2.0",
  "eframe",
@@ -5086,6 +5089,8 @@ dependencies = [
  "tempfile",
  "tokio",
  "veilid-core",
+ "windows-sys 0.61.2",
+ "zeroize",
 ]
 
 [[package]]
