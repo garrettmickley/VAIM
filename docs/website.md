@@ -12,7 +12,7 @@ The first time you sign on, you choose a screen name and a local password. VAIM 
 
 Say you want to add your friend Sam. You click **Add Buddy**, copy your invite, and send it to Sam through a channel you already use. Sam pastes it into VAIM, and you get a buddy request to accept. You only need to make that introduction once. The next time you’re both signed on, you can see each other in your buddy lists and start chatting.
 
-When you send Sam a message, VAIM encrypts it so Sam’s app can open it. Other computers on the Veilid network help carry it there without needing to read it. There’s no central VAIM server collecting everyone’s messages. When a check mark appears beside your IM, you know it reached Sam’s app.
+When you send Sam a message, VAIM encrypts it so Sam’s app can open it. Other computers on the Veilid network help carry it there without needing to read it. There’s no central VAIM server collecting everyone’s messages. You’ll see **Sending…** while VAIM waits for a receipt. If delivery stays unconfirmed, you can click **Retry** beside the message. When a check mark appears beside your IM, you know it reached Sam’s app.
 
 VAIM is built for live conversations, so you both need to be signed on to exchange messages. If Sam puts up an away message, you can still send an IM and get an automatic reply. Lock VAIM when you step away and your conversations will be waiting when you unlock it. Signing off clears the conversation on your computer. Your buddy list, preferences, and favorite away messages stay there for next time.
 

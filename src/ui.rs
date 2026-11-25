@@ -21,10 +21,26 @@ struct Live {
     style: Style,
     icon: usize,
 }
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Delivery {
+    Sending(Instant),
+    Delivered,
+    Unconfirmed,
+}
+impl Delivery {
+    fn current(self, now: Instant) -> Self {
+        match self {
+            Self::Sending(start) if now.duration_since(start) >= Duration::from_secs(30) => {
+                Self::Unconfirmed
+            }
+            other => other,
+        }
+    }
+}
 struct Line {
     note: Note,
     mine: bool,
-    delivered: bool,
+    delivery: Delivery,
 }
 #[derive(Default)]
 struct Chat {
@@ -70,6 +86,8 @@ pub struct App {
     closing: Option<Instant>,
     window_title: String,
     quiet_until: Instant,
+    #[cfg(test)]
+    tones: std::cell::Cell<usize>,
 }
 impl App {
     pub fn new(path: PathBuf, prefs: Settings) -> Self {
@@ -102,6 +120,8 @@ impl App {
             closing: None,
             window_title: String::new(),
             quiet_until: Instant::now(),
+            #[cfg(test)]
+            tones: Default::default(),
         }
     }
     pub fn preview(&mut self) {
@@ -209,11 +229,32 @@ impl App {
             self.prefs = Settings::default();
         }
     }
-    fn send(&self, id: &str, b: Body) {
-        if self.me.is_some() {
-            if let (Some(l), Some(peer)) = (&self.link, self.prefs.buddies.get(id)) {
-                l.send(&peer.card, b);
-            }
+    fn send(&self, id: &str, body: Body) -> bool {
+        self.me.is_some()
+            && self
+                .link
+                .as_ref()
+                .zip(self.prefs.buddies.get(id))
+                .is_some_and(|(link, peer)| link.send(&peer.card, body))
+    }
+    fn send_note(&self, id: &str, note: &Note) -> Delivery {
+        let start = Instant::now();
+        if self.demo {
+            Delivery::Delivered
+        } else if self.send(id, Body::Chat(note.clone())) {
+            Delivery::Sending(start)
+        } else {
+            Delivery::Unconfirmed
+        }
+    }
+    fn retry(&mut self, id: &str, note: Note) {
+        let delivery = self.send_note(id, &note);
+        if let Some(line) = self.chats.get_mut(id).and_then(|chat| {
+            chat.lines
+                .iter_mut()
+                .find(|l| l.mine && l.note.id == note.id)
+        }) {
+            line.delivery = delivery;
         }
     }
     fn presence(&self) -> Body {
@@ -232,6 +273,8 @@ impl App {
         }
     }
     fn tone(&self, f: f32) {
+        #[cfg(test)]
+        self.tones.set(self.tones.get() + 1);
         if !self.prefs.muted {
             sound(f);
         }
@@ -265,6 +308,17 @@ impl App {
                     self.me = None;
                     self.live.clear();
                     self.status = s;
+                }
+                Event::SendFailed(peer, id, when) => {
+                    if let Some(line) = self
+                        .chats
+                        .get_mut(&peer)
+                        .and_then(|chat| chat.lines.iter_mut().find(|l| l.mine && l.note.id == id))
+                    {
+                        if matches!(line.delivery, Delivery::Sending(start) if start <= when) {
+                            line.delivery = Delivery::Unconfirmed;
+                        }
+                    }
                 }
                 Event::Incoming(p) => self.receive(p),
             }
@@ -322,7 +376,9 @@ impl App {
                 self.send(&id, self.presence());
             }
             _ if peer.is_none_or(|b| !b.accepted) => (),
-            Body::Ping => self.send(&id, self.presence()),
+            Body::Ping => {
+                self.send(&id, self.presence());
+            }
             Body::Presence {
                 away,
                 profile,
@@ -355,7 +411,7 @@ impl App {
                     chat.lines.push(Line {
                         note: n.clone(),
                         mine: false,
-                        delivered: true,
+                        delivery: Delivery::Delivered,
                     });
                     self.tone(670.);
                 }
@@ -374,7 +430,7 @@ impl App {
                     .get_mut(&id)
                     .and_then(|c| c.lines.iter_mut().find(|l| l.mine && l.note.id == ack))
                 {
-                    l.delivered = true;
+                    l.delivery = Delivery::Delivered;
                 }
             }
             Body::Bye => {
@@ -393,11 +449,11 @@ impl App {
             style: self.prefs.style.clone(),
             auto,
         };
-        self.send(id, Body::Chat(note.clone()));
+        let delivery = self.send_note(id, &note);
         self.chats.entry(id.into()).or_default().lines.push(Line {
             note,
             mine: true,
-            delivered: self.demo,
+            delivery,
         });
         if self.demo && !auto {
             let text = self
@@ -908,11 +964,15 @@ impl App {
                                                 }),
                                             );
                                             ui.label(styled(&l.note.text, &l.note.style));
-                                            if l.mine && l.delivered {
+                                            let delivery = l.delivery.current(Instant::now());
+                                            if l.mine && matches!(delivery, Delivery::Sending(_)) {
+                                                ui.small("Sending…");
+                                            }
+                                            if l.mine && delivery == Delivery::Delivered {
                                                 ui.small("✓").on_hover_text("Delivered");
                                             }
                                             if l.mine
-                                                && !l.delivered
+                                                && delivery == Delivery::Unconfirmed
                                                 && ui
                                                     .add_enabled(
                                                         online,
@@ -965,7 +1025,7 @@ impl App {
                 self.persist();
             }
             if let Some(n) = retry {
-                self.send(&id, Body::Chat(n));
+                self.retry(&id, n);
             }
             if let Some(t) = outgoing {
                 self.post(&id, t, false);
@@ -1143,6 +1203,107 @@ mod tests {
                 auto,
             }),
         }
+    }
+    #[test]
+    #[ignore = "requires public Veilid connectivity"]
+    fn live_away_exchange() {
+        let (_a, mut a, _) = setup();
+        let (_b, mut b, _) = setup();
+        for app in [&mut a, &mut b] {
+            app.me = None;
+            app.prefs.buddies.clear();
+            app.link = Some(Link::start(
+                app.path.parent().unwrap().into(),
+                app.prefs.identity.clone(),
+                "Exchange test".into(),
+                None,
+            ));
+        }
+        fn wait(a: &mut App, b: &mut App, ready: impl Fn(&App, &App) -> bool) {
+            let deadline = Instant::now() + Duration::from_secs(120);
+            loop {
+                a.poll();
+                b.poll();
+                if ready(a, b) {
+                    return;
+                }
+                assert!(Instant::now() < deadline, "exchange timed out");
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+        wait(&mut a, &mut b, |a, b| a.me.is_some() && b.me.is_some());
+        let first = a.me.clone().unwrap();
+        let second = b.me.clone().unwrap();
+        a.prefs.add(second.clone(), "Friends", true).unwrap();
+        b.prefs.add(first.clone(), "Friends", true).unwrap();
+        b.away = Some("brb".into());
+        a.post(&second.id, "hello".into(), false);
+        let confirmed = |app: &App, peer: &Card, count| {
+            app.chats.get(&peer.id).is_some_and(|c| {
+                c.lines.len() == count && c.lines.iter().all(|l| l.delivery == Delivery::Delivered)
+            })
+        };
+        wait(&mut a, &mut b, |a, b| {
+            confirmed(a, &second, 2) && confirmed(b, &first, 2)
+        });
+        assert!(a.chats[&second.id].lines[1].note.auto);
+        b.post(&first.id, "manual control".into(), false);
+        wait(&mut a, &mut b, |a, b| {
+            confirmed(a, &second, 3) && confirmed(b, &first, 3)
+        });
+        a.stop();
+        b.stop();
+    }
+    #[test]
+    fn two_client_delivery_with_lost_ack() {
+        let (_a, mut sender, _) = setup();
+        let (_b, mut away, _) = setup();
+        let a = sender.me.clone().unwrap();
+        let b = away.me.clone().unwrap();
+        sender.prefs.add(b.clone(), "Friends", true).unwrap();
+        away.prefs.add(a.clone(), "Friends", true).unwrap();
+        let (link, mut outgoing) = Link::test_channel();
+        sender.link = Some(link);
+        let (link, mut returning) = Link::test_channel();
+        away.link = Some(link);
+        away.away = Some("brb".into());
+
+        sender.post(&b.id, "hello".into(), false);
+        let original = sender.chats[&b.id].lines[0].note.clone();
+        let Delivery::Sending(start) = sender.chats[&b.id].lines[0].delivery else {
+            panic!("expected pending message")
+        };
+        assert_eq!(
+            Delivery::Sending(start).current(start + Duration::from_secs(30)),
+            Delivery::Unconfirmed
+        );
+        let receive = |app: &mut App, from: &Card, body| {
+            app.receive(Packet {
+                from: from.clone(),
+                body,
+            })
+        };
+        receive(&mut away, &a, outgoing.try_recv().unwrap().1);
+        assert!(matches!(returning.try_recv().unwrap().1, Body::Ack(id) if id == original.id));
+        receive(&mut sender, &b, returning.try_recv().unwrap().1);
+        receive(&mut away, &a, outgoing.try_recv().unwrap().1);
+        assert_eq!(away.chats[&a.id].lines[1].delivery, Delivery::Delivered);
+        let arrivals_before_retry = away.tones.get();
+        sender.retry(&b.id, original);
+        receive(&mut away, &a, outgoing.try_recv().unwrap().1);
+        assert_eq!(away.tones.get(), arrivals_before_retry);
+        // A late acknowledgment still confirms a line already shown as unconfirmed.
+        sender.chats.get_mut(&b.id).unwrap().lines[0].delivery = Delivery::Unconfirmed;
+        receive(&mut sender, &b, returning.try_recv().unwrap().1);
+        assert_eq!(sender.chats[&b.id].lines[0].delivery, Delivery::Delivered);
+        assert_eq!(sender.chats[&b.id].lines.len(), 2);
+        assert_eq!(away.chats[&a.id].lines.len(), 2);
+        assert!(sender.chats[&b.id].lines[1].note.auto);
+        assert!(returning.try_recv().is_err());
+        away.post(&a.id, "manual control".into(), false);
+        receive(&mut sender, &b, returning.try_recv().unwrap().1);
+        receive(&mut away, &a, outgoing.try_recv().unwrap().1);
+        assert_eq!(away.chats[&a.id].lines[2].delivery, Delivery::Delivered);
     }
     #[test]
     fn away_reply_once_and_retry_is_idempotent() {

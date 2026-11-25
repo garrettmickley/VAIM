@@ -13,11 +13,56 @@ pub enum Event {
     Online(Card, AddressOwner),
     Offline(String),
     Incoming(Packet),
+    SendFailed(String, String, std::time::Instant),
     Stopped(String),
+}
+struct Trace {
+    message: Option<(String, bool)>,
+}
+impl Trace {
+    fn new(body: &Body) -> Self {
+        let message = match body {
+            Body::Chat(n) => Some((n.id.clone(), false)),
+            Body::Ack(id) => Some((id.clone(), true)),
+            _ => None,
+        };
+        Self { message }
+    }
+
+    fn log(&self, stage: &str) {
+        if let Some((id, ack)) = &self.message {
+            let kind = if *ack { "ack" } else { "chat" };
+            let safe_id: String = id
+                .chars()
+                .take(32)
+                .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+                .collect();
+            eprintln!("VAIM {kind} {safe_id} {stage}");
+        }
+    }
+
+    fn failed(
+        &self,
+        events: &mpsc::Sender<Event>,
+        peer: &str,
+        when: std::time::Instant,
+        reason: &str,
+    ) {
+        self.log(reason);
+        if let Some((id, false)) = &self.message {
+            let _ = events.send(Event::SendFailed(peer.into(), id.clone(), when));
+        }
+    }
+}
+
+struct Outbound {
+    bytes: Vec<u8>,
+    trace: Trace,
+    when: std::time::Instant,
 }
 pub struct Link {
     pub events: mpsc::Receiver<Event>,
-    commands: Option<channel::Sender<(Card, Body)>>,
+    commands: Option<channel::Sender<(Card, Body, std::time::Instant)>>,
 }
 impl Link {
     pub fn start(dir: PathBuf, id: Identity, name: String, address: Option<AddressOwner>) -> Self {
@@ -39,13 +84,32 @@ impl Link {
             commands: Some(tx),
         }
     }
+    #[cfg(test)]
+    pub(crate) fn test_channel() -> (Self, channel::Receiver<(Card, Body, std::time::Instant)>) {
+        let (tx, rx) = channel::channel(16);
+        (
+            Self {
+                commands: Some(tx),
+                events: mpsc::channel().1,
+            },
+            rx,
+        )
+    }
     pub fn stop(&mut self) {
         self.commands.take();
     }
-    pub fn send(&self, card: &Card, body: Body) {
-        if let Some(tx) = &self.commands {
-            let _ = tx.try_send((card.clone(), body));
-        }
+    pub fn send(&self, card: &Card, body: Body) -> bool {
+        let trace = Trace::new(&body);
+        let queued = self.commands.as_ref().is_some_and(|tx| {
+            tx.try_send((card.clone(), body, std::time::Instant::now()))
+                .is_ok()
+        });
+        trace.log(if queued {
+            "queued"
+        } else {
+            "command queue rejected"
+        });
+        queued
     }
 }
 async fn local_record(
@@ -104,7 +168,7 @@ async fn run(
     id: Identity,
     name: String,
     address: Option<AddressOwner>,
-    mut commands: channel::Receiver<(Card, Body)>,
+    mut commands: channel::Receiver<(Card, Body, std::time::Instant)>,
     events: mpsc::Sender<Event>,
 ) -> Result<()> {
     let (updates, mut inbox) = channel::unbounded_channel();
@@ -156,7 +220,7 @@ async fn publish(
 enum Activity {
     Refresh,
     Update(VeilidUpdate),
-    Send(Card, Body),
+    Send(Card, Body, std::time::Instant),
     Stop,
 }
 async fn serve(
@@ -164,7 +228,7 @@ async fn serve(
     id: Identity,
     name: String,
     mut address: Option<AddressOwner>,
-    commands: &mut channel::Receiver<(Card, Body)>,
+    commands: &mut channel::Receiver<(Card, Body, std::time::Instant)>,
     events: &mpsc::Sender<Event>,
     inbox: &mut channel::UnboundedReceiver<VeilidUpdate>,
 ) -> Result<()> {
@@ -179,7 +243,7 @@ async fn serve(
         let action = tokio::select! {
             _ = tick.tick() => Activity::Refresh,
             Some(u) = inbox.recv() => Activity::Update(u),
-            cmd = commands.recv() => cmd.map_or(Activity::Stop, |(c,b)| Activity::Send(c,b)),
+            cmd = commands.recv() => cmd.map_or(Activity::Stop, |(c,b,t)| Activity::Send(c,b,t)),
         };
         match action {
             Activity::Stop => break,
@@ -215,6 +279,7 @@ async fn serve(
                 if me.is_some() && m.route_id().is_some() =>
             {
                 if let Ok(packet) = id.unpack(m.message()) {
+                    Trace::new(&packet.body).log("received");
                     let _ = events.send(Event::Incoming(packet));
                 }
             }
@@ -225,17 +290,34 @@ async fn serve(
                     let _ = events.send(Event::Offline("Reconnecting…".into()));
                 }
             }
-            Activity::Send(peer, body) => {
-                let Some(from) = me.clone() else { continue };
+            Activity::Send(peer, body, when) => {
+                let trace = Trace::new(&body);
+                let Some(from) = me.clone() else {
+                    trace.failed(events, &peer.id, when, "offline");
+                    continue;
+                };
                 let Ok(bytes) = id.pack(&peer, from, body) else {
+                    trace.failed(events, &peer.id, when, "pack failed");
                     continue;
                 };
                 let queue = queues.entry(peer.record.clone()).or_insert_with(|| {
                     let (tx, rx) = channel::channel(48);
-                    workers.spawn(peer_sender(api.clone(), rc.clone(), peer.record, rx));
+                    workers.spawn(peer_sender(
+                        api.clone(),
+                        rc.clone(),
+                        peer.record,
+                        peer.id.clone(),
+                        events.clone(),
+                        rx,
+                    ));
                     tx
                 });
-                let _ = queue.try_send(bytes);
+                if let Err(error) = queue.try_send(Outbound { bytes, trace, when }) {
+                    error
+                        .into_inner()
+                        .trace
+                        .failed(events, &peer.id, when, "peer queue rejected");
+                }
             }
             _ => {}
         }
@@ -252,14 +334,16 @@ async fn peer_sender(
     api: VeilidAPI,
     rc: RoutingContext,
     address: String,
-    mut queue: channel::Receiver<Vec<u8>>,
+    peer: String,
+    events: mpsc::Sender<Event>,
+    mut queue: channel::Receiver<Outbound>,
 ) {
     let Ok(key) = address.parse::<RecordKey>() else {
         return;
     };
     let mut route = None;
     let mut resolved_at = std::time::Instant::now();
-    while let Some(bytes) = queue.recv().await {
+    while let Some(Outbound { bytes, trace, when }) = queue.recv().await {
         // A sleeping buddy may return on a different route even if the old send still succeeds.
         if resolved_at.elapsed() > Duration::from_secs(60) {
             if let Some(r) = route.take() {
@@ -267,26 +351,54 @@ async fn peer_sender(
             }
             resolved_at = std::time::Instant::now();
         }
-        if route.is_none() {
-            let resolved = async {
-                let _ = rc.open_dht_record(key.clone(), None, None).await?;
-                let val = rc
-                    .get_dht_value(key.clone(), 0, true)
-                    .await?
-                    .ok_or_else(|| anyhow!("Buddy unavailable"))?;
-                Ok::<_, anyhow::Error>(api.import_remote_private_route(val.data().to_vec())?)
+        for attempt in 0..2 {
+            if route.is_none() {
+                let resolved = async {
+                    let _ = rc.open_dht_record(key.clone(), None, None).await?;
+                    let val = rc
+                        .get_dht_value(key.clone(), 0, true)
+                        .await?
+                        .ok_or_else(|| anyhow!("Buddy unavailable"))?;
+                    Ok::<_, anyhow::Error>(api.import_remote_private_route(val.data().to_vec())?)
+                }
+                .await;
+                match resolved {
+                    Ok(r) => {
+                        trace.log("route resolved");
+                        route = Some(r);
+                        resolved_at = std::time::Instant::now();
+                    }
+                    Err(e) => {
+                        trace.failed(&events, &peer, when, &format!("route lookup failed: {e}"));
+                        break;
+                    }
+                }
             }
-            .await;
-            route = resolved.ok();
-        }
-        if let Some(r) = route.clone() {
-            if rc
-                .app_message(Target::RouteId(r.clone()), bytes)
+            let r = route.as_ref().unwrap().clone();
+            match rc
+                .app_message(Target::RouteId(r.clone()), bytes.clone())
                 .await
-                .is_err()
             {
-                let _ = api.release_private_route(r);
-                route = None;
+                Ok(()) => {
+                    trace.log("transport accepted");
+                    break;
+                }
+                Err(e) => {
+                    let _ = api.release_private_route(r);
+                    route = None;
+                    if attempt == 0
+                        && matches!(
+                            e,
+                            VeilidAPIError::InvalidTarget { .. }
+                                | VeilidAPIError::NoConnection { .. }
+                        )
+                    {
+                        trace.log("route unreachable; resolving before resend");
+                        continue;
+                    }
+                    trace.failed(&events, &peer, when, &format!("transport failed: {e}"));
+                    break;
+                }
             }
         }
     }

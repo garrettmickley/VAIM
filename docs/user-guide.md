@@ -30,6 +30,8 @@ The screenshot shows sample buddies from the demo. Your own list starts empty. A
 
 Each buddy gets a separate IM window. Use the toolbar above the typing area to change your font, color, bold, or italics. **Enter** sends the message and **Shift+Enter** starts a new line. A **✓** beside your message means your friend’s app received it. They may still be away from their keyboard.
 
+Your IM or automatic away reply shows **Sending…** while VAIM waits for the other app to acknowledge it. A check mark confirms receipt. A send failure or 30 seconds without confirmation makes Retry available. A late confirmation still changes the status to a check mark.
+
 If you see **Unconfirmed · Retry**, VAIM hasn’t received a delivery confirmation. Wait until you’re both online again and click **Retry** beside the original message. That lets your friend’s app recognize a repeat if the first copy already arrived. If your friend is offline, you can type a draft and send it yourself when they return.
 
 Closing an IM window keeps its conversation and draft available until you sign off. Double-click the buddy again to pick up where you left off. **My VAIM → Sign Off** or quitting VAIM clears your local conversations and drafts. Your friend’s copy lasts for their own session.

@@ -16,9 +16,9 @@ Choose a screen name, create a local password, and save the offline recovery key
 
 The profile stores your identity keys, buddies, pending requests, groups, saved away messages, and preferences. The password-protected build encrypts the local profile using Argon2id and XChaCha20-Poly1305. Store the recovery key separately from the profile. Choose **My VAIM → Back Up Profile…** to export an encrypted snapshot including the owner key for your Veilid address. On a fresh installation, choose **Restore Encrypted Backup…** before creating a profile. Use the password or recovery key from when you exported it. Share the invite produced by the app. Keep the profile directory private.
 
-Closing an IM window keeps the conversation for this session. Signing off or quitting clears local transcripts and drafts. A peer’s copy follows that peer’s session. A check mark beside an outgoing IM means the receiving application acknowledged it. An unconfirmed IM can be retried using its original message ID.
+Closing an IM window keeps the conversation for this session. Signing off or quitting clears local transcripts and drafts. A peer’s copy follows that peer’s session. Outgoing IMs and automatic away replies show **Sending…** until the receiving app acknowledges them with a check mark. A send failure or 30 seconds without a receipt enables **Retry**. Retrying uses the original message ID so the buddy’s app can recognize a duplicate. A late receipt still confirms delivery.
 
-The embedded Veilid node publishes a private route in a persistent network address record. VAIM encrypts each application packet to its intended recipient and verifies the sender’s signature. Buddies exchange presence directly. The app implements no central account directory or offline message service.
+The embedded Veilid node publishes a private route in a persistent network address record. VAIM encrypts each application packet to its intended recipient and verifies the sender’s signature. If Veilid reports an invalid target or a lost connection during a send, VAIM looks up the buddy’s route again and retries once. Buddies exchange presence directly. The app implements no central account directory or offline message service.
 
 ## Build and acceptance
 
