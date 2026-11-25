@@ -447,10 +447,37 @@ mod tests {
                         .0
                         .export_backup(&backup, &prefs)?;
                 } else {
-                    friend.send(original, Body::Ping);
-                    wait_for(&link, |event| {
-                        matches!(event,Event::Incoming(Packet{from,body:Body::Ping}) if from.id==buddy.id && prefs.buddies.contains_key(&from.id)).then_some(())
-                    })?;
+                    assert!(prefs.buddies.contains_key(&buddy.id));
+                    // The desktop sends presence pings every 15 seconds as routes propagate.
+                    let deadline = Instant::now() + Duration::from_secs(180);
+                    let mut next_ping = Instant::now();
+                    loop {
+                        let now = Instant::now();
+                        anyhow::ensure!(
+                            now < deadline,
+                            "Original invite did not reach restored profile"
+                        );
+                        if now >= next_ping {
+                            friend.send(original, Body::Ping);
+                            next_ping = now + Duration::from_secs(15);
+                        }
+                        match link
+                            .events
+                            .recv_timeout(next_ping.min(deadline).saturating_duration_since(now))
+                        {
+                            Ok(Event::Incoming(Packet {
+                                from,
+                                body: Body::Ping,
+                            })) if from.id == buddy.id => break,
+                            Ok(Event::Stopped(reason)) => {
+                                anyhow::bail!("Restored node stopped: {reason}")
+                            }
+                            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                                anyhow::bail!("Restored node disconnected")
+                            }
+                            _ => {}
+                        }
+                    }
                 }
             } else {
                 issued = Some(card);
