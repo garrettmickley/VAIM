@@ -437,7 +437,7 @@ impl App {
     }
     fn list(&mut self, ui: &mut Ui) {
         menu::bar(ui, |ui| {
-            ui.menu_button("My AIM", |ui| {
+            ui.menu_button("My VAIM", |ui| {
                 for (title, d) in [
                     ("Edit Profile…", Dialog::Profile),
                     ("Away Message…", Dialog::Away),
@@ -1075,7 +1075,7 @@ impl eframe::App for App {
             }
             if self.signed {
                 if crate::session_lock::UNAVAILABLE.load(std::sync::atomic::Ordering::Acquire) {
-                    ui.small("System lock detection unavailable. Use My AIM → Lock VAIM.");
+                    ui.small("System lock detection unavailable. Use My VAIM → Lock VAIM.");
                 }
                 self.list(ui);
             } else {

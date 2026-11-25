@@ -32,25 +32,25 @@ Each buddy gets a separate IM window. Use the toolbar above the typing area to c
 
 If you see **Unconfirmed · Retry**, VAIM hasn’t received a delivery confirmation. Wait until you’re both online again and click **Retry** beside the original message. That lets your friend’s app recognize a repeat if the first copy already arrived. If your friend is offline, you can type a draft and send it yourself when they return.
 
-Closing an IM window keeps its conversation and draft available until you sign off. Double-click the buddy again to pick up where you left off. **My AIM → Sign Off** or quitting VAIM clears your local conversations and drafts. Your friend’s copy lasts for their own session.
+Closing an IM window keeps its conversation and draft available until you sign off. Double-click the buddy again to pick up where you left off. **My VAIM → Sign Off** or quitting VAIM clears your local conversations and drafts. Your friend’s copy lasts for their own session.
 
 ## Set an away message or edit your profile
 
 Click **Away…** at the bottom of the Buddy List. Give the message a **Name** you’ll recognize later, such as “Dinner,” then type what you want your friends to read, such as “Back around eight.” Click **Save and Go Away**. You can still receive IMs. Each buddy gets your automatic reply the first time they message you during that away period. Click **I’m Back** when you return. Next time, you can pick “Dinner” from **Saved messages**.
 
-For something you’d like buddies to see whenever you’re online, choose **My AIM → Edit Profile…**, pick a buddy icon, write a little about yourself, and click **Save Profile**. To read a friend’s profile or away message, select their name and click **Get Info**. You can silence the arrival, departure, and IM sounds under **My AIM → Mute sounds**.
+For something you’d like buddies to see whenever you’re online, choose **My VAIM → Edit Profile…**, pick a buddy icon, write a little about yourself, and click **Save Profile**. To read a friend’s profile or away message, select their name and click **Get Info**. You can silence the arrival, departure, and IM sounds under **My VAIM → Mute sounds**.
 
 ## Lock VAIM or recover your password
 
-Choose **My AIM → Lock VAIM** before stepping away. The Buddy List and IM windows disappear, but you stay online. Friends can still send messages and receive your away reply. Enter your password and click **Unlock** to return to your conversations and drafts. Setting an away message alone leaves the windows visible. Signing off or quitting clears the session.
+Choose **My VAIM → Lock VAIM** before stepping away. The Buddy List and IM windows disappear, but you stay online. Friends can still send messages and receive your away reply. Enter your password and click **Unlock** to return to your conversations and drafts. Setting an away message alone leaves the windows visible. Signing off or quitting clears the session.
 
 VAIM listens for the computer’s session-lock event on macOS, Windows, and Linux desktops that report locking through systemd-logind. If your Linux desktop does not report those events, use **Lock VAIM** before you leave. While VAIM is locked and online it still keeps the information needed to receive messages in memory.
 
-Use **My AIM → Change Password…** while signed on to choose a new password. You’ll need your current password. If you forget it, choose **Use Recovery Key** on the unlock screen, enter the key and a new password, and save the replacement key. The old key stops working for the updated profile. Anyone with both your recovery key and profile file can unlock it. If you lose both your password and key, VAIM cannot reset them for you. A recovery key alone cannot restore the profile on a lost computer.
+Use **My VAIM → Change Password…** while signed on to choose a new password. You’ll need your current password. If you forget it, choose **Use Recovery Key** on the unlock screen, enter the key and a new password, and save the replacement key. The old key stops working for the updated profile. Anyone with both your recovery key and profile file can unlock it. If you lose both your password and key, VAIM cannot reset them for you. A recovery key alone cannot restore the profile on a lost computer.
 
 ## Back up your profile or move to a new computer
 
-On the old computer, sign on and choose **My AIM → Back Up Profile…**. If this is your first backup since updating VAIM, wait for **Online** so VAIM can include the address your buddies already use. Choose a new filename and save the `.vaimbackup` file somewhere you can reach from the new computer, such as a USB drive. Save another copy after important changes to your Buddy List.
+On the old computer, sign on and choose **My VAIM → Back Up Profile…**. If this is your first backup since updating VAIM, wait for **Online** so VAIM can include the address your buddies already use. Choose a new filename and save the `.vaimbackup` file somewhere you can reach from the new computer, such as a USB drive. Save another copy after important changes to your Buddy List.
 
 The backup includes your identity, Buddy List and groups, pending requests, blocked buddies, saved away messages, and preferences. Conversations and drafts last only for the current session. The file is encrypted with the password and recovery key you had when you made it. Keep those credentials separate from the file. Later password changes apply to future backups.
 
@@ -62,7 +62,7 @@ Restore is available on a fresh installation with no local profile. Use the move
 
 To move a friend into a group, click **List Setup**, select their name, then choose **Move to Group…**. Enter a group name and click **Move Buddy**. Switch back to **Online** to open conversations by double-clicking. The arrow beside a group folds or expands its list.
 
-To block someone, right-click their name (Control-click on a Mac) and choose **Block Buddy**. This removes them from your list, clears your IM window with them, and stops VAIM from answering their messages or presence requests. You can also choose **Block** on an incoming buddy request. To reconnect later, open **My AIM → Blocked Buddies…**, find the entry by its short ID, and click **Unblock**. You’ll need to add each other again through an invite.
+To block someone, right-click their name (Control-click on a Mac) and choose **Block Buddy**. This removes them from your list, clears your IM window with them, and stops VAIM from answering their messages or presence requests. You can also choose **Block** on an incoming buddy request. To reconnect later, open **My VAIM → Blocked Buddies…**, find the entry by its short ID, and click **Unblock**. You’ll need to add each other again through an invite.
 
 ## When something doesn’t work
 
