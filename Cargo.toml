@@ -1,0 +1,20 @@
+[package]
+name = "vaim"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+crypto_box = { version = "0.9", features = ["seal"] }
+directories = "6"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+eframe = { version = "0.31", default-features = false, features = ["default_fonts","glow","x11","wayland"] }
+rand = "0.8"
+rodio = { version = "0.20", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread","time","sync","macros"] }
+veilid-core = "=0.5.8"
+fs2 = "0.4"

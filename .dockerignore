@@ -1,0 +1,8 @@
+**
+!Cargo.toml
+!Cargo.lock
+!src
+!src/**
+!packaging
+!packaging/linux.sh
+!packaging/Dockerfile.linux

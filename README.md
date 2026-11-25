@@ -1,0 +1,29 @@
+# VAIM
+
+Veilid Analog Instant Messenger is a Rust desktop alpha modeled on AIM 5.9 for Windows. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
+
+## Try it
+
+Run `cargo run --locked -- --demo` for an offline Buddy List with three sample friends. Double-click cassetteKid to try an IM or use Get Info on paperSatellite to read an away message. The demo uses a temporary profile and simulated replies.
+
+Run `cargo run --locked` for the real client. On Ubuntu 24.04 the build requires the development packages listed in the desktop workflow. macOS requires Xcode Command Line Tools. Windows uses the MSVC Rust toolchain and Visual Studio C++ Build Tools.
+
+Choose a screen name and click **Sign On**. Once the status reads **Online**, open **Add Buddy → Copy My Invite** and give the invite to a friend through a channel you already use. They paste it into Add Buddy on their computer. Accept their request in your Buddy List. Both people need to be signed on for live IMs. Use **My AIM → Edit Profile** to set a buddy icon and formatted profile, or **Away…** to save a named away message. Press Enter to send an IM and Shift+Enter for a new line.
+
+## What stays on the computer
+
+The profile stores your identity keys, buddies, pending requests, groups, saved away messages, and preferences. Anyone with access to your profile can use your identity. Losing the local profile means creating a new identity and exchanging invites again. Share the invite produced by the app. Keep the profile directory private.
+
+Closing an IM window keeps the conversation for this session. Signing off or quitting clears local transcripts and drafts. A peer’s copy follows that peer’s session. A check mark beside an outgoing IM means the receiving application acknowledged it. An unconfirmed IM can be retried using its original message ID.
+
+The embedded Veilid node publishes a private route in a persistent network address record. VAIM encrypts each application packet to its intended recipient and verifies the sender’s signature. Buddies exchange presence directly. The app implements no central account directory or offline message service.
+
+## Build and acceptance
+
+Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network, exchanges an invite and an IM, and waits for a receipt. It requires network connectivity. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network.
+
+The desktop workflow builds a macOS app archive, a per-user Windows installer, and an Ubuntu 24.04 Debian package on native runners. For a local macOS release build, run `cargo build --release --locked` followed by `sh packaging/macos.sh`. Packages appear in `dist`. macOS packages use ad hoc signing. With a running Docker engine, `docker build -f packaging/Dockerfile.linux --output type=local,dest=dist .` builds the Ubuntu package for the engine’s architecture. The equivalent command with `packaging/Dockerfile.windows` builds a portable Windows x64 ZIP. The native Windows workflow produces the installer.
+
+For cross-platform acceptance, pair Mac with Windows, Windows with Linux, and Linux with Mac on separate networks. Exchange invites, move a buddy to a group, and send formatted IMs in both directions. Set an away message and send two IMs to verify a single automatic reply. Sleep and reconnect one machine with a draft open, retry an unconfirmed IM, and check for duplicate transcript lines and repeated arrival sounds. Sign off and reopen both clients to check that buddies persist and transcripts clear. Test blocking from the buddy context menu. Have a former AIM user try these actions without a walkthrough, and have a first-time user try the invitation flow.
+
+The visual reference is Windows AIM 5.9.3861. The desktop sign-on form, bottom-row Send action and separate IM window follow the period screenshots. [AIM 5.9 sign-on and conversation windows](https://courses.cs.washington.edu/courses/cse481p/23sp/slides/Day%202_RW_updated.pdf) · [Period AIM 5.9 setup and buddy-list instructions](https://www.mvldesign.com/ichat3-aim5.9_video_conference_tutorial.html)

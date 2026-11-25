@@ -1,0 +1,51 @@
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod classic;
+mod model;
+mod network;
+mod ui;
+use anyhow::{Context, Result};
+use eframe::egui;
+use std::{fs, path::PathBuf};
+fn main() -> Result<()> {
+    let preview = std::env::args()
+        .any(|a| a == "--demo")
+        .then(tempfile::tempdir)
+        .transpose()?;
+    let dir = preview
+        .as_ref()
+        .map(|p| p.path().to_owned())
+        .or_else(|| std::env::var_os("VAIM_PROFILE_DIR").map(PathBuf::from))
+        .or_else(|| {
+            directories::ProjectDirs::from("org", "VAIM", "VAIM")
+                .map(|p| p.data_local_dir().to_owned())
+        })
+        .context("No local profile folder")?;
+    fs::create_dir_all(&dir)?;
+    let lock = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(dir.join("session.lock"))?;
+    fs2::FileExt::try_lock_exclusive(&lock).context("VAIM already has this profile open")?;
+    let path = dir.join("profile.json");
+    let prefs = model::Settings::load(&path).context("Cannot read VAIM profile")?;
+    let mut app = ui::App::new(path, prefs);
+    if preview.is_some() {
+        app.preview();
+    }
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size([275., 450.])
+            .with_min_inner_size([250., 345.]),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "VAIM — Sign On",
+        options,
+        Box::new(move |cc| {
+            classic::theme(&cc.egui_ctx);
+            Ok(Box::new(app))
+        }),
+    )
+    .map_err(|e| anyhow::anyhow!("{e}"))
+}
