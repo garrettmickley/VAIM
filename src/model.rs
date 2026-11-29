@@ -127,6 +127,13 @@ pub struct Note {
     pub style: Style,
     pub auto: bool,
 }
+// Earlier clients always showed the selected numeric icon.
+fn legacy_icon_visible() -> bool {
+    true
+}
+fn omit_when_visible(value: &bool) -> bool {
+    *value
+}
 #[derive(Clone, Serialize, Deserialize)]
 pub enum Body {
     Request,
@@ -137,6 +144,11 @@ pub enum Body {
         profile: String,
         style: Style,
         icon: usize,
+        #[serde(
+            default = "legacy_icon_visible",
+            skip_serializing_if = "omit_when_visible"
+        )]
+        show_icon: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         icon_hash: Option<String>,
     },
@@ -171,6 +183,11 @@ pub struct Settings {
     pub profile: String,
     pub profile_style: Style,
     pub icon: usize,
+    #[serde(
+        default = "legacy_icon_visible",
+        skip_serializing_if = "omit_when_visible"
+    )]
+    pub show_icon: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custom_icon: Option<String>,
     pub buddies: BTreeMap<String, Buddy>,
@@ -181,6 +198,10 @@ pub struct Settings {
     pub style: Style,
 }
 impl Settings {
+    pub fn published_custom_icon(&self) -> Option<&str> {
+        self.custom_icon.as_deref().filter(|_| self.show_icon)
+    }
+
     pub fn add(&mut self, card: Card, group: &str, accepted: bool) -> Result<()> {
         if self.blocked.contains(&card.id) {
             bail!("Unblock this buddy first")
@@ -205,13 +226,19 @@ mod tests {
     fn old_profiles_and_presence_keep_their_numeric_icon() {
         let settings = Settings {
             icon: 2,
+            show_icon: true,
             ..Settings::default()
         };
         let legacy = serde_json::to_value(settings).unwrap();
         assert!(legacy.get("custom_icon").is_none());
+        assert!(legacy.get("show_icon").is_none());
         let restored: Settings = serde_json::from_value(legacy).unwrap();
         assert_eq!(restored.icon, 2);
         assert!(restored.custom_icon.is_none());
+        assert!(restored.show_icon);
+        let fresh: Settings =
+            serde_json::from_value(serde_json::to_value(Settings::default()).unwrap()).unwrap();
+        assert!(!fresh.show_icon);
 
         let presence = serde_json::json!({ "Presence": {
             "away": null, "profile": "hi", "style": Style::default(), "icon": 2
@@ -220,6 +247,7 @@ mod tests {
             serde_json::from_value::<Body>(presence).unwrap(),
             Body::Presence {
                 icon: 2,
+                show_icon: true,
                 icon_hash: None,
                 ..
             }
@@ -239,6 +267,7 @@ mod tests {
             profile: "hello".into(),
             style: Style::default(),
             icon: 2,
+            show_icon: true,
             icon_hash: Some(crate::icon_transfer::fingerprint(b"my picture")),
         };
         let AlphaBody::Presence {

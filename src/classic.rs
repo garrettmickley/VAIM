@@ -111,6 +111,15 @@ pub fn banner(ui: &mut Ui, large: bool) {
         FontId::proportional(11.),
         Color32::from_rgb(216, 231, 255),
     );
+    if large {
+        p.text(
+            c + vec2(34., 32.),
+            Align2::LEFT_CENTER,
+            concat!("Version ", env!("CARGO_PKG_VERSION")),
+            FontId::proportional(11.),
+            Color32::from_rgb(216, 231, 255),
+        );
+    }
 }
 pub fn paper() -> Frame {
     Frame::new()

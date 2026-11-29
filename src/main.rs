@@ -11,6 +11,13 @@ use anyhow::{Context, Result};
 use eframe::egui;
 use std::{fs, path::PathBuf};
 fn main() -> Result<()> {
+    if std::env::args()
+        .skip(1)
+        .any(|arg| matches!(arg.as_str(), "--version" | "-V"))
+    {
+        println!("VAIM {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     let preview = std::env::args()
         .any(|a| a == "--demo")
         .then(tempfile::tempdir)

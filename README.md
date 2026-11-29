@@ -1,14 +1,16 @@
 # VAIM
 
-Veilid Analog Instant Messenger is a Rust desktop alpha modeled on AIM 5.9 for Windows. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
+Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. The current beta is **1.0.0-beta.1**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
 
 For help installing VAIM, adding your first buddy, and using the desktop app, start with the [VAIM user guide](docs/user-guide.md).
+
+The sign-on window shows the installed version. From a terminal, run `vaim --version` to check it without opening a profile.
 
 ## Try it
 
 Run `cargo run --locked -- --demo` for an offline Buddy List with three sample friends. Double-click cassetteKid to try an IM or use Get Info on paperSatellite to read an away message. The demo uses a temporary profile and simulated replies.
 
-In **My VAIM → Edit Profile…**, preview eight original buddy icons or import a 48×48 or 50×50 GIF or JPEG under 7,168 bytes. Online buddies see the saved artwork in IMs and Get Info. **Get Info → Save Buddy Icon As…** exports the original file, including GIF animation. A custom icon stays in your encrypted profile and backup. Accepted buddies request the image over their encrypted connection when its fingerprint changes.
+New profiles start without a buddy icon. Use **My VAIM → Edit Profile… → Upload…** to choose your own 48×48 or 50×50 GIF or JPEG under 7,168 bytes. Click **Save Profile** to share it with accepted buddies. They can see it beside the IM composer and use **Get Info → Save Buddy Icon As…** to save the original file, including GIF animation. Uploads stay in your encrypted profile and backup. To clear a previous choice, click **Remove Icon** and save.
 
 Run `cargo run --locked` for the real client. On Ubuntu 24.04 the build requires the development packages listed in the desktop workflow. macOS requires Xcode Command Line Tools. Windows uses the MSVC Rust toolchain and Visual Studio C++ Build Tools.
 
@@ -23,6 +25,8 @@ Closing an IM window keeps the conversation for this session. Signing off or qui
 The embedded Veilid node publishes a private route in a persistent network address record. VAIM encrypts each application packet to its intended recipient and verifies the sender’s signature. If Veilid reports an invalid target or a lost connection during a send, VAIM looks up the buddy’s route again and retries once. Buddies exchange presence directly. The app implements no central account directory or offline message service.
 
 ## Build and acceptance
+
+The original 48×48 GIFs are in [src/assets/buddy-icons](src/assets/buddy-icons/). Older profiles refer to these files by their catalog position. Keep those positions when revising the artwork.
 
 Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network. They exchange an invite, an IM and its receipt, then transfer a 7,167-byte animated buddy icon and compare the received bytes with the original. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network. Run `cargo test --locked restart_preserves_invite -- --ignored --nocapture` on the public network to check that a buddy can still reach a migrated profile using its original invite after an encrypted backup is restored into a fresh data directory.
 

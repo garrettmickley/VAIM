@@ -23,6 +23,7 @@ struct Live {
     profile: String,
     style: Style,
     icon: usize,
+    show_icon: bool,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Delivery {
@@ -169,7 +170,8 @@ impl App {
                         .then(|| "Making a mixtape. Back after side B.".into()),
                     profile: "Usually here after school.".into(),
                     style: Default::default(),
-                    icon: if b.card.name == "cassetteKid" { 2 } else { 0 },
+                    icon: 0,
+                    show_icon: false,
                 },
             );
         }
@@ -275,11 +277,15 @@ impl App {
             profile: self.prefs.profile.clone(),
             style: self.prefs.profile_style.clone(),
             icon: self.prefs.icon,
-            icon_hash: icon_transfer::stored_hash(self.prefs.custom_icon.as_deref()),
+            show_icon: self.prefs.show_icon,
+            icon_hash: icon_transfer::stored_hash(self.prefs.published_custom_icon()),
         }
     }
     fn peer_icon_bytes(&self, id: &str) -> Option<&[u8]> {
         let live = self.live.get(id)?;
+        if !live.show_icon {
+            return None;
+        }
         if self.icon_transfers.has_custom(id) {
             self.icon_transfers.icon(id)
         } else {
@@ -408,6 +414,7 @@ impl App {
                 profile,
                 style,
                 icon,
+                show_icon,
                 icon_hash,
             } => {
                 if self.prefs.buddies[&id].card.name != p.from.name {
@@ -421,13 +428,15 @@ impl App {
                         profile,
                         style,
                         icon,
+                        show_icon,
                         seen: Instant::now(),
                     },
                 );
-                if let Some(request) =
-                    self.icon_transfers
-                        .advertise(&id, icon_hash.as_deref(), Instant::now())
-                {
+                if let Some(request) = self.icon_transfers.advertise(
+                    &id,
+                    icon_hash.as_deref().filter(|_| show_icon),
+                    Instant::now(),
+                ) {
                     self.send(&id, request);
                 }
                 if self.announced.insert(id) && Instant::now() > self.quiet_until {
@@ -435,7 +444,7 @@ impl App {
                 }
             }
             Body::IconRequest(hash) => {
-                if let Some(reply) = icon_transfer::reply(&hash, self.prefs.custom_icon.as_deref())
+                if let Some(reply) = icon_transfer::reply(&hash, self.prefs.published_custom_icon())
                 {
                     self.send(&id, reply);
                 }
@@ -768,8 +777,8 @@ impl App {
         let mut viewport = ViewportBuilder::default().with_title(format!("VAIM — {title}"));
         viewport = if dialog == Dialog::Profile {
             viewport
-                .with_inner_size([394., 484.])
-                .with_min_inner_size([352., 320.])
+                .with_inner_size([355., 315.])
+                .with_min_inner_size([320., 240.])
         } else {
             viewport.with_inner_size([355., 315.])
         };
@@ -1292,6 +1301,10 @@ mod tests {
         };
         let tape = crate::buddy_icons::bundled(2).bytes;
         let stars = crate::buddy_icons::bundled(1).bytes;
+        deliver(&mut bob, &a, alice.presence());
+        assert!(bob.peer_icon_bytes(&a.id).is_none());
+        assert!(b_to_a.try_recv().is_err());
+        alice.prefs.show_icon = true;
         alice.prefs.custom_icon = Some(encode(tape));
         deliver(&mut bob, &a, alice.presence());
         assert!(bob.peer_icon_bytes(&a.id).is_none());
@@ -1307,9 +1320,26 @@ mod tests {
         deliver(&mut bob, &a, alice.presence());
         assert!(b_to_a.try_recv().is_err());
 
+        let outdated = icon_transfer::reply(
+            &icon_transfer::fingerprint(stars),
+            alice.prefs.published_custom_icon(),
+        )
+        .unwrap();
+        alice.prefs.show_icon = false;
+        deliver(&mut bob, &a, alice.presence());
+        deliver(&mut bob, &a, outdated);
+        assert!(bob.peer_icon_bytes(&a.id).is_none());
+        assert!(!bob.icon_transfers.has_custom(&a.id));
+        deliver(
+            &mut alice,
+            &b,
+            Body::IconRequest(icon_transfer::fingerprint(stars)),
+        );
+        assert!(a_to_b.try_recv().is_err());
         deliver(&mut bob, &a, Body::Bye);
         assert!(bob.peer_icon_bytes(&a.id).is_none());
         alice.prefs.custom_icon = None;
+        alice.prefs.show_icon = true;
         alice.prefs.icon = 5;
         deliver(&mut bob, &a, alice.presence());
         assert_eq!(
@@ -1318,6 +1348,7 @@ mod tests {
         );
 
         bob.prefs.custom_icon = Some(encode(tape));
+        bob.prefs.show_icon = true;
         bob.prefs.buddies.get_mut(&a.id).unwrap().accepted = false;
         let request = Body::IconRequest(icon_transfer::fingerprint(tape));
         deliver(&mut bob, &a, request.clone());

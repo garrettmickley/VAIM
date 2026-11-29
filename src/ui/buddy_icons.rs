@@ -1,11 +1,11 @@
 use super::*;
-use crate::buddy_icons::{bundled, decode, extension, read_import, DecodedIcon, BUNDLED};
+use crate::buddy_icons::{bundled, decode, extension, read_import, DecodedIcon};
 use std::{cell::RefCell, io::Write, mem, path::Path};
 
 pub(super) struct ProfileDraft {
     profile: String,
     style: Style,
-    icon: usize,
+    show_icon: bool,
     custom_icon: Option<String>,
     preview_bytes: Option<Vec<u8>>,
     issue: String,
@@ -16,7 +16,7 @@ impl ProfileDraft {
         Self {
             profile: prefs.profile.clone(),
             style: prefs.profile_style.clone(),
-            icon: prefs.icon,
+            show_icon: prefs.show_icon,
             custom_icon: prefs.custom_icon.clone(),
             preview_bytes: prefs
                 .custom_icon
@@ -26,8 +26,8 @@ impl ProfileDraft {
         }
     }
 
-    fn select_bundled(&mut self, id: usize) {
-        self.icon = id;
+    fn remove_icon(&mut self) {
+        self.show_icon = false;
         self.custom_icon = None;
         self.preview_bytes = None;
         self.issue.clear();
@@ -36,6 +36,7 @@ impl ProfileDraft {
     fn import(&mut self, path: &Path) {
         match read_import(path) {
             Ok(bytes) => {
+                self.show_icon = true;
                 self.custom_icon = Some(encode(&bytes));
                 self.preview_bytes = Some(bytes);
                 self.issue.clear();
@@ -47,7 +48,7 @@ impl ProfileDraft {
     fn exchange(&mut self, prefs: &mut Settings) {
         mem::swap(&mut self.profile, &mut prefs.profile);
         mem::swap(&mut self.style, &mut prefs.profile_style);
-        mem::swap(&mut self.icon, &mut prefs.icon);
+        mem::swap(&mut self.show_icon, &mut prefs.show_icon);
         mem::swap(&mut self.custom_icon, &mut prefs.custom_icon);
     }
 }
@@ -199,55 +200,36 @@ impl App {
         ScrollArea::vertical().show(ui, |ui| {
             ui.strong("Buddy icon");
             ui.horizontal(|ui| {
-                let builtin = bundled(draft.icon);
-                let (bytes, name) = match &draft.preview_bytes {
-                    Some(bytes) => (bytes.as_slice(), "Imported icon"),
-                    None => (builtin.bytes, builtin.name),
-                };
-                if let Some(frame) = textures.frame(ui.ctx(), bytes, true) {
-                    frame.show(ui, name);
-                }
-                ui.vertical(|ui| {
-                    ui.label(name);
-                    if ui.button("Browse…").clicked() {
-                        if let Some(path) = rfd::FileDialog::new()
-                            .add_filter("Buddy icons", &["gif", "jpg", "jpeg"])
-                            .pick_file()
-                        {
-                            draft.import(&path);
-                        }
+                if draft.show_icon {
+                    let (bytes, alt) = if draft.custom_icon.is_some() {
+                        (draft.preview_bytes.as_deref(), "Current buddy icon")
+                    } else {
+                        let saved = bundled(self.prefs.icon);
+                        (Some(saved.bytes), saved.name)
+                    };
+                    if let Some(frame) =
+                        bytes.and_then(|bytes| textures.frame(ui.ctx(), bytes, true))
+                    {
+                        frame.show(ui, alt);
+                    } else {
+                        ui.label("Icon unavailable");
                     }
-                });
+                } else {
+                    ui.label("No buddy icon");
+                }
+                if ui.button("Upload…").clicked() {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .add_filter("Buddy icons", &["gif", "jpg", "jpeg"])
+                        .pick_file()
+                    {
+                        draft.import(&path);
+                    }
+                }
+                if draft.show_icon && ui.button("Remove Icon").clicked() {
+                    draft.remove_icon();
+                }
             });
             ui.small("48×48 or 50×50 GIF or JPG, under 7,168 bytes.");
-            for (row, icons) in BUNDLED.chunks(4).enumerate() {
-                ui.columns(icons.len(), |columns| {
-                    for (column, (ui, icon)) in columns.iter_mut().zip(icons).enumerate() {
-                        let index = row * 4 + column;
-                        let selected =
-                            draft.custom_icon.is_none() && bundled(draft.icon).name == icon.name;
-                        ui.vertical_centered(|ui| {
-                            if let Some(frame) = textures.frame(ui.ctx(), icon.bytes, false) {
-                                let response = ui.add(
-                                    ImageButton::new(frame.image(icon.name)).selected(selected),
-                                );
-                                response.widget_info(|| {
-                                    WidgetInfo::selected(
-                                        WidgetType::ImageButton,
-                                        ui.is_enabled(),
-                                        selected,
-                                        icon.name,
-                                    )
-                                });
-                                if response.on_hover_text(icon.name).clicked() {
-                                    draft.select_bundled(index);
-                                }
-                            }
-                            ui.small(icon.name);
-                        });
-                    }
-                });
-            }
             ui.separator();
             ui.label("Personal profile");
             ui.add(
@@ -294,9 +276,7 @@ impl App {
             }
             ui.heading(&buddy.card.name);
         });
-        let save = ui
-            .add_enabled(frame.is_some(), Button::new("Save Buddy Icon As…"))
-            .clicked();
+        let save = frame.is_some() && ui.button("Save Buddy Icon As…").clicked();
         if let Some(away) = &live.away {
             ui.strong("Away Message");
             ui.label(away);
@@ -355,6 +335,7 @@ pub(super) fn composer(ui: &mut Ui, draft: &mut String, icon: Option<&DisplayIco
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::buddy_icons::BUNDLED;
 
     #[test]
     fn displayed_icons_stay_cached_until_their_views_close() {
@@ -391,17 +372,21 @@ mod tests {
         let mut app = App::new(dir.path().join("profile.json"), Settings::default());
         app.prefs.profile = "Original".into();
         app.prefs.icon = 1;
+        app.prefs.show_icon = true;
         app.begin_profile_edit();
-        app.profile_draft.as_mut().unwrap().select_bundled(2);
+        app.profile_draft.as_mut().unwrap().remove_icon();
         app.cancel_profile_edit();
         app.begin_profile_edit();
         let draft = app.profile_draft.as_mut().unwrap();
-        assert_eq!(draft.icon, 1);
+        assert!(draft.show_icon);
+        draft.remove_icon();
+        assert!(!draft.show_icon);
         draft.profile = "New profile".into();
         draft.style.bold = true;
         let source = dir.path().join("a.gif");
         std::fs::write(&source, BUNDLED[3].bytes).unwrap();
         draft.import(&source);
+        assert!(draft.show_icon);
         assert_eq!(draft.preview_bytes.as_deref(), Some(BUNDLED[3].bytes));
         std::fs::write(&source, b"broken").unwrap();
         draft.import(&source);
@@ -429,7 +414,14 @@ mod tests {
         let (_, prefs) = Vault::unlock(&app.path, "test password", false).unwrap();
         assert!(prefs.profile_style.bold);
         assert_eq!(prefs.profile, "New profile");
+        assert!(prefs.show_icon);
         assert_eq!(prefs.custom_icon, Some(encode(BUNDLED[3].bytes)));
+        app.begin_profile_edit();
+        app.profile_draft.as_mut().unwrap().remove_icon();
+        assert!(app.prefs.show_icon);
+        app.commit_profile_edit();
+        let (_, prefs) = Vault::unlock(&app.path, "test password", false).unwrap();
+        assert!(!prefs.show_icon && prefs.custom_icon.is_none());
     }
 
     #[test]
@@ -442,38 +434,63 @@ mod tests {
     }
 
     #[test]
-    fn profile_picker_shows_all_eight_choices_and_save_controls() {
+    fn profile_editor_shows_upload_and_only_the_current_icon() {
         let mut app = App::new(PathBuf::new(), Settings::default());
-        app.begin_profile_edit();
         app.dialog = Some(Dialog::Profile);
-        let screen = Rect::from_min_size(Pos2::ZERO, vec2(394., 484.));
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(355., 315.));
         let ctx = Context::default();
-        let output = ctx.run(
-            RawInput {
-                screen_rect: Some(screen),
-                ..Default::default()
-            },
-            |ctx| app.dialog(ctx),
-        );
-        let mut visible = BTreeSet::new();
-        for clipped in &output.shapes {
-            if let Shape::Text(text) = &clipped.shape {
-                let rect = Rect::from_min_size(text.pos, text.galley.size());
-                if screen.contains_rect(rect) && clipped.clip_rect.contains_rect(rect) {
-                    visible.insert(text.galley.text());
+        assert!(!app.prefs.show_icon);
+        for legacy_icon in [false, true] {
+            app.prefs.show_icon = legacy_icon;
+            app.begin_profile_edit();
+            let output = ctx.run(
+                RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ctx| app.dialog(ctx),
+            );
+            let mut visible = BTreeSet::new();
+            let mut images = 0;
+            for clipped in &output.shapes {
+                if matches!(&clipped.shape, Shape::Rect(rect) if rect.brush.is_some()) {
+                    images += 1;
+                }
+                if let Shape::Text(text) = &clipped.shape {
+                    let rect = Rect::from_min_size(text.pos, text.galley.size());
+                    if screen.contains_rect(rect) && clipped.clip_rect.contains_rect(rect) {
+                        visible.insert(text.galley.text());
+                    }
                 }
             }
+            for label in ["Upload…", "Personal profile", "Save Profile", "Cancel"] {
+                assert!(
+                    visible.contains(label),
+                    "{label} should fit the default profile window"
+                );
+            }
+            assert_eq!(images, usize::from(legacy_icon));
+            assert_eq!(visible.contains("No buddy icon"), !legacy_icon);
+            assert_eq!(visible.contains("Remove Icon"), legacy_icon);
+            assert!(BUNDLED.iter().all(|art| !visible.contains(art.name)));
         }
-        for label in BUNDLED.iter().map(|icon| icon.name).chain([
-            "Browse…",
-            "Personal profile",
-            "Save Profile",
-            "Cancel",
-        ]) {
-            assert!(
-                visible.contains(label),
-                "{label} should fit the default profile window"
+    }
+
+    #[test]
+    fn buddy_info_offers_export_only_for_visible_icons() {
+        let mut app = App::new(PathBuf::new(), Settings::default());
+        app.preview();
+        app.selected = app.live.keys().next().unwrap().clone();
+        let ctx = Context::default();
+        for visible in [false, true] {
+            app.live.get_mut(&app.selected).unwrap().show_icon = visible;
+            let output = ctx.run(RawInput::default(), |ctx| {
+                CentralPanel::default().show(ctx, |ui| app.buddy_info_ui(ui));
+            });
+            let export = output.shapes.iter().any(
+                |s| matches!(&s.shape, Shape::Text(t) if t.galley.text() == "Save Buddy Icon As…"),
             );
+            assert_eq!(export, visible);
         }
     }
 
@@ -482,6 +499,7 @@ mod tests {
         let mut app = App::new(PathBuf::new(), Settings::default());
         app.preview();
         app.selected = app.live.keys().next().unwrap().clone();
+        app.live.get_mut(&app.selected).unwrap().show_icon = true;
         app.open_chat();
         let ctx = Context::default();
         for (viewport, size, draft) in [

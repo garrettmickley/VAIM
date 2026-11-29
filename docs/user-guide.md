@@ -1,6 +1,6 @@
 # Getting started with VAIM
 
-VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
+This guide covers VAIM **1.0.0-beta.1**, a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
 
 ## Install VAIM on your Mac
 
@@ -8,9 +8,9 @@ VAIM is a desktop instant messenger for catching a friend while you’re both on
 2. Double-click the ZIP in Finder, then drag **VAIM.app** into **Applications** and open it. The app includes the software it needs to connect to Veilid. You can skip installing Rust, Docker, or a separate Veilid service.
 3. Enter a screen name and choose a local password of at least 12 characters. Click **Continue**, save the recovery key in a private place such as your password manager, then confirm and click **Finish**. On later launches, enter your password and click **Sign On**. When you see **Online**, you can invite a friend.
 
-If you already have an alpha profile, choose a password under **Protect Your Existing Profile** and save the recovery key. Finishing setup encrypts your existing identity and Buddy List in place, so friends can keep using their original invites. Older backups made before the upgrade may still contain readable keys. A build that opens straight to the old screen-name-only sign-on predates this feature.
+If your alpha profile already has a password, sign on with it after upgrading. If you see **Protect Your Existing Profile**, choose a password and save the recovery key. Finishing setup encrypts your existing identity and Buddy List in place, so friends can keep using their original invites. Older backups made before the upgrade may still contain readable keys. A build that opens straight to the old screen-name-only sign-on predates this feature.
 
-If macOS says it can’t verify the developer, first confirm you received the alpha from a source you trust. After attempting to open it, go to **System Settings → Privacy & Security**, find the notice for VAIM, and choose **Open Anyway**. If your Mac specifically reports malware or damage, stop there. [Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445)
+If macOS says it can’t verify the developer, first confirm you received the beta from a source you trust. After attempting to open it, go to **System Settings → Privacy & Security**, find the notice for VAIM, and choose **Open Anyway**. If your Mac specifically reports malware or damage, stop there. [Apple’s guide to opening downloaded apps](https://support.apple.com/en-us/102445)
 
 ## Run VAIM on Windows
 
@@ -46,15 +46,15 @@ Click **Away…** at the bottom of the Buddy List. Give the message a **Name** y
 
 For something you’d like buddies to see whenever you’re online, choose **My VAIM → Edit Profile…**, write a little about yourself, and click **Save Profile**. To read a friend’s profile or away message, select their name and click **Get Info**. You can silence the arrival, departure, and IM sounds under **My VAIM → Mute sounds**.
 
-## Choose or collect a buddy icon
+## Upload or collect a buddy icon
 
-Open **My VAIM → Edit Profile…** and click an icon to preview it at the size your buddies will see. New profiles start with **Air Mail**, a striped envelope. Try **Side B** to see the cassette reels turn. Click **Save Profile** to share your choice with your online buddies. **Cancel** or closing the editor keeps your previous choice.
+New profiles start without an icon. Open **My VAIM → Edit Profile…**, click **Upload…**, and choose a GIF or JPEG from your computer. The image must measure exactly **48×48 or 50×50 pixels** and be **under 7,168 bytes**. A preview shows what your buddies will see, including any GIF animation.
 
-![The eight VAIM buddy icons, enlarged above their native-size copies. The CRT stars, cassette reels, modem lights, and CD glint move.](images/buddy-icons.gif)
+![The beta Edit Profile window with the Upload button beside “No buddy icon” and Save Profile below the profile text.](images/edit-profile.png)
 
-To use your own artwork, click **Browse…** and choose a GIF or JPEG. It must measure exactly **48×48 or 50×50 pixels** and be **under 7,168 bytes**. Animated GIFs work too. VAIM keeps a copy of the original in your encrypted profile, so you can move the source file after saving. Your encrypted profile backup includes the icon.
+Click **Save Profile** to share the icon with your online buddies. **Cancel** or closing the editor keeps your last saved choice. If you already had an icon before upgrading, you can keep it, upload a replacement, or click **Remove Icon** and save. VAIM keeps uploaded artwork in your encrypted profile and backup, so you can move the original file after saving.
 
-Your friend’s icon appears beside the typing area in their IM window. To collect it, select their name while they’re online or away, open **Get Info**, and click **Save Buddy Icon As…**. You can pass the saved file along or choose it with **Browse…** to use it yourself. An animated icon keeps all its frames. Friends using the earlier four-symbol alpha see a symbol until they upgrade.
+When a friend has an icon, it appears beside the typing area in their IM window. To collect it, select their name while they’re online or away, open **Get Info**, and click **Save Buddy Icon As…**. You can pass the saved file along or upload it as your own. Friends using the earlier four-symbol alpha still see a symbol until they upgrade.
 
 ## Lock VAIM or recover your password
 

@@ -249,6 +249,7 @@ mod tests {
         {
             let mut original = tempfile::NamedTempFile::new_in(dir.path())?;
             original.write_all(crate::buddy_icons::bundled(2).bytes)?;
+            profile.show_icon = true;
             profile.custom_icon = Some(crate::model::encode(&crate::buddy_icons::read_import(
                 original.path(),
             )?));
@@ -287,6 +288,7 @@ mod tests {
         let public = crate::model::encode(&[7; 32]);
         let secret = crate::model::encode(&[9; 32]);
         let mut alpha = Settings {
+            show_icon: true,
             address_owner: Some((
                 format!("VLD0:{public}").parse()?,
                 format!("VLD0:{public}:{secret}").parse()?,
@@ -300,6 +302,7 @@ mod tests {
             alpha.icon = id;
             let json = serde_json::to_value(&alpha)?;
             assert!(json.get("custom_icon").is_none());
+            assert!(json.get("show_icon").is_none());
             let legacy = dir.path().join("alpha.json");
             fs::write(&legacy, serde_json::to_vec(&json)?)?;
             assert!(
@@ -311,6 +314,7 @@ mod tests {
             Vault::restore_backup(&backup, &destination, &key, true)?;
             let (_, prefs) = Vault::unlock(&destination, &key, true)?;
             assert!(prefs.custom_icon.is_none());
+            assert!(prefs.show_icon);
             assert_eq!(crate::buddy_icons::bundled(prefs.icon).name, *expected);
         }
         Ok(())

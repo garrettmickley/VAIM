@@ -458,6 +458,7 @@ mod tests {
                 away: None,
                 style: Default::default(),
                 icon: 0,
+                show_icon: true,
                 icon_hash: icon_transfer::stored_hash(Some(&stored)),
             }
         ));
@@ -535,7 +536,7 @@ mod tests {
             &b,
             Body::Chat(crate::model::Note {
                 id: id.clone(),
-                text: "hello from the alpha test".into(),
+                text: "hello from the exchange test".into(),
                 style: Default::default(),
                 auto: false,
             }),

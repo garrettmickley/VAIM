@@ -2,7 +2,7 @@
 
 I miss opening my buddy list and seeing who was around. Sometimes I’d catch a friend I hadn’t talked to in weeks. Sometimes I’d check their away message and find a song lyric that told me exactly how their afternoon was going. A little window in the corner of my desktop was enough to start a conversation.
 
-That’s why I built VAIM. It’s a desktop instant messenger modeled on the Windows XP-era version of AIM. You pick a screen name, add your friends, and double-click a buddy to open an IM. You can choose a font color your friends will recognize, hear someone sign on while you’re doing something else, and put up an away message when you step out.
+That’s why I built VAIM. It’s a desktop instant messenger modeled on the Windows XP-era version of AIM. You pick a screen name, add your friends, and double-click a buddy to open an IM. You can upload your own buddy icon, choose a font color your friends will recognize, hear someone sign on while you’re doing something else, and put up an away message when you step out.
 
 I wanted that experience back, and I wanted it to work without a company running the chat service. So I built VAIM in Rust and used Veilid, a decentralized network, to connect people.
 
@@ -30,6 +30,6 @@ VAIM also signs each message with your Ed25519 key and encrypts the signed packe
 
 ## Coming soon
 
-I’m testing the first version of VAIM now. If you’d like to give it a try, leave your email below and I’ll let you know when it’s ready to download.
+I’m testing VAIM’s first beta now. If you’d like to give it a try, leave your email below and I’ll let you know when it’s ready to download.
 
 **Notify me when VAIM launches**
