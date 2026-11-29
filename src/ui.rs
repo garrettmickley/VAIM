@@ -136,6 +136,7 @@ impl App {
     }
     pub fn preview(&mut self) {
         self.demo = true;
+        self.auth.page = Page::Unlock;
         self.prefs.name = "nightowl".into();
         self.prefs.muted = true;
         for (name, group) in [
@@ -1208,6 +1209,35 @@ impl eframe::App for App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fresh_demo_opens_profile_info_and_im_from_the_main_update() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("profile.json");
+        let mut app = App::from_profile(path.clone(), crate::vault::inspect(&path).unwrap());
+        app.preview();
+        let ctx = Context::default();
+        crate::classic::theme(&ctx);
+        ctx.set_embed_viewports(true);
+        let mut frame = eframe::Frame::_new_kittest();
+        let mut displays = |app: &mut App, label: &str| {
+            let output = ctx.run(Default::default(), |ctx| {
+                eframe::App::update(app, ctx, &mut frame)
+            });
+            output.shapes.iter().any(
+                |shape| matches!(&shape.shape, Shape::Text(text) if text.galley.text() == label),
+            )
+        };
+        app.begin_profile_edit();
+        app.dialog = Some(Dialog::Profile);
+        assert!(displays(&mut app, "Upload…"));
+        app.selected = app.live.keys().next().unwrap().clone();
+        app.dialog = Some(Dialog::Info);
+        assert!(displays(&mut app, "Buddy Info"));
+        app.dialog = None;
+        app.open_chat();
+        assert!(displays(&mut app, "Send"));
+    }
+
     fn setup() -> (tempfile::TempDir, App, Card) {
         let dir = tempfile::tempdir().unwrap();
         let mut a = App::new(dir.path().join("profile.json"), Settings::default());
