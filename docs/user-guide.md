@@ -44,7 +44,17 @@ Closing an IM window keeps its conversation and draft available until you sign o
 
 Click **Away…** at the bottom of the Buddy List. Give the message a **Name** you’ll recognize later, such as “Dinner,” then type what you want your friends to read, such as “Back around eight.” Click **Save and Go Away**. You can still receive IMs. Each buddy gets your automatic reply the first time they message you during that away period. Click **I’m Back** when you return. Next time, you can pick “Dinner” from **Saved messages**.
 
-For something you’d like buddies to see whenever you’re online, choose **My VAIM → Edit Profile…**, pick a buddy icon, write a little about yourself, and click **Save Profile**. To read a friend’s profile or away message, select their name and click **Get Info**. You can silence the arrival, departure, and IM sounds under **My VAIM → Mute sounds**.
+For something you’d like buddies to see whenever you’re online, choose **My VAIM → Edit Profile…**, write a little about yourself, and click **Save Profile**. To read a friend’s profile or away message, select their name and click **Get Info**. You can silence the arrival, departure, and IM sounds under **My VAIM → Mute sounds**.
+
+## Choose or collect a buddy icon
+
+Open **My VAIM → Edit Profile…** and click an icon to preview it at the size your buddies will see. New profiles start with **Air Mail**, a striped envelope. Try **Side B** to see the cassette reels turn. Click **Save Profile** to share your choice with your online buddies. **Cancel** or closing the editor keeps your previous choice.
+
+![The eight VAIM buddy icons, enlarged above their native-size copies. The CRT stars, cassette reels, modem lights, and CD glint move.](images/buddy-icons.gif)
+
+To use your own artwork, click **Browse…** and choose a GIF or JPEG. It must measure exactly **48×48 or 50×50 pixels** and be **under 7,168 bytes**. Animated GIFs work too. VAIM keeps a copy of the original in your encrypted profile, so you can move the source file after saving. Your encrypted profile backup includes the icon.
+
+Your friend’s icon appears beside the typing area in their IM window. To collect it, select their name while they’re online or away, open **Get Info**, and click **Save Buddy Icon As…**. You can pass the saved file along or choose it with **Browse…** to use it yourself. An animated icon keeps all its frames. Friends using the earlier four-symbol alpha see a symbol until they upgrade.
 
 ## Lock VAIM or recover your password
 

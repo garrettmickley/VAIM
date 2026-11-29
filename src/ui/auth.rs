@@ -41,6 +41,7 @@ impl App {
         app
     }
     pub(super) fn lock_session(&mut self) {
+        self.profile_draft = None;
         self.locked = true;
         self.auth = Form::default();
         self.issue.clear();

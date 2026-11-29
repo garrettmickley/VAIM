@@ -137,6 +137,13 @@ pub enum Body {
         profile: String,
         style: Style,
         icon: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        icon_hash: Option<String>,
+    },
+    IconRequest(String),
+    IconData {
+        hash: String,
+        data: String,
     },
     Chat(Note),
     Ack(String),
@@ -164,6 +171,8 @@ pub struct Settings {
     pub profile: String,
     pub profile_style: Style,
     pub icon: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_icon: Option<String>,
     pub buddies: BTreeMap<String, Buddy>,
     pub blocked: BTreeSet<String>,
     pub requests: BTreeMap<String, Card>,
@@ -191,6 +200,78 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn old_profiles_and_presence_keep_their_numeric_icon() {
+        let settings = Settings {
+            icon: 2,
+            ..Settings::default()
+        };
+        let legacy = serde_json::to_value(settings).unwrap();
+        assert!(legacy.get("custom_icon").is_none());
+        let restored: Settings = serde_json::from_value(legacy).unwrap();
+        assert_eq!(restored.icon, 2);
+        assert!(restored.custom_icon.is_none());
+
+        let presence = serde_json::json!({ "Presence": {
+            "away": null, "profile": "hi", "style": Style::default(), "icon": 2
+        }});
+        assert!(matches!(
+            serde_json::from_value::<Body>(presence).unwrap(),
+            Body::Presence {
+                icon: 2,
+                icon_hash: None,
+                ..
+            }
+        ));
+
+        #[derive(Deserialize)]
+        enum AlphaBody {
+            Presence {
+                away: Option<String>,
+                profile: String,
+                style: Style,
+                icon: usize,
+            },
+        }
+        let new_presence = Body::Presence {
+            away: None,
+            profile: "hello".into(),
+            style: Style::default(),
+            icon: 2,
+            icon_hash: Some(crate::icon_transfer::fingerprint(b"my picture")),
+        };
+        let AlphaBody::Presence {
+            away,
+            profile,
+            style,
+            icon,
+        } = serde_json::from_value(serde_json::to_value(new_presence).unwrap()).unwrap();
+        assert!(away.is_none());
+        assert_eq!(profile, "hello");
+        assert!(!style.bold);
+        assert_eq!(icon, 2);
+    }
+
+    #[test]
+    fn maximum_icon_data_round_trips_in_an_encrypted_packet() {
+        let sender = Identity::default();
+        let receiver = Identity::default();
+        let record = format!("VLD0:{}", encode(&[7; 32]));
+        let alice = sender.card(record.clone(), "Alice".into());
+        let bob = receiver.card(record, "Bob".into());
+        let bytes = vec![0xfe; crate::buddy_icons::MAX_ICON_BYTES];
+        let expected = encode(&bytes);
+        let hash = crate::icon_transfer::fingerprint(&bytes);
+        let body = Body::IconData {
+            hash: hash.clone(),
+            data: expected.clone(),
+        };
+        let packet = sender.pack(&bob, alice, body).unwrap();
+        assert!(matches!(receiver.unpack(&packet).unwrap().body,
+            Body::IconData { hash: received, data } if received == hash && data == expected));
+    }
+
     #[test]
     fn invites_and_private_messages_round_trip() {
         let a = Identity::default();

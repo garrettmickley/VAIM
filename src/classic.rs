@@ -12,7 +12,6 @@ pub const PALETTE: [Color32; 5] = [
     Color32::from_rgb(66, 38, 127),
     Color32::from_rgb(15, 99, 73),
 ];
-pub const ICONS: [&str; 4] = ["✉", "★", "♫", "◆"];
 pub fn theme(ctx: &Context) {
     let mut fonts = FontDefinitions::default();
     let dir = if cfg!(target_os = "windows") {

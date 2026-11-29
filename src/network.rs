@@ -428,6 +428,70 @@ mod tests {
             }
         }
     }
+
+    fn exchange_maximum_buddy_icon(alice: &Link, a: &Card, bob: &Link, b: &Card) -> Result<()> {
+        use crate::{buddy_icons, icon_transfer, model::encode};
+
+        // Fill a real animated GIF up to the byte limit with a legal comment extension.
+        let mut icon = buddy_icons::bundled(1).bytes.to_vec();
+        assert_eq!(icon.pop(), Some(0x3b));
+        icon.extend_from_slice(&[0x21, 0xfe]);
+        let block_space = buddy_icons::MAX_ICON_BYTES - icon.len() - 2;
+        let blocks = block_space.div_ceil(256);
+        let mut payload = block_space - blocks;
+        for remaining in (1..=blocks).rev() {
+            let length = payload / remaining;
+            icon.push(length as u8);
+            icon.resize(icon.len() + length, b' ');
+            payload -= length;
+        }
+        icon.extend_from_slice(&[0x00, 0x3b]);
+        assert_eq!(icon.len(), buddy_icons::MAX_ICON_BYTES);
+        assert!(buddy_icons::decode(&icon)?.frames.len() > 1);
+
+        let stored = encode(&icon);
+        let mut received = icon_transfer::IconTransfers::default();
+        assert!(alice.send(
+            b,
+            Body::Presence {
+                profile: "My buddy icon".into(),
+                away: None,
+                style: Default::default(),
+                icon: 0,
+                icon_hash: icon_transfer::stored_hash(Some(&stored)),
+            }
+        ));
+        let advertised = wait_for(bob, |event| match event {
+            Event::Incoming(Packet {
+                from,
+                body: Body::Presence { icon_hash, .. },
+            }) if from.id == a.id => icon_hash,
+            _ => None,
+        })?;
+        let request = received
+            .advertise(&a.id, Some(&advertised), Instant::now())
+            .unwrap();
+        assert!(bob.send(a, request));
+        let requested = wait_for(alice, |event| match event {
+            Event::Incoming(Packet {
+                from,
+                body: Body::IconRequest(hash),
+            }) if from.id == b.id => Some(hash),
+            _ => None,
+        })?;
+        assert!(alice.send(b, icon_transfer::reply(&requested, Some(&stored)).unwrap()));
+        let (hash, data) = wait_for(bob, |event| match event {
+            Event::Incoming(Packet {
+                from,
+                body: Body::IconData { hash, data },
+            }) if from.id == a.id => Some((hash, data)),
+            _ => None,
+        })?;
+        assert!(received.receive(&a.id, &hash, &data));
+        assert_eq!(received.icon(&a.id), Some(icon.as_slice()));
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires public Veilid connectivity"]
     fn public_network_exchange() -> Result<()> {
@@ -483,6 +547,7 @@ mod tests {
         wait_for(&alice, |e| {
             matches!(e,Event::Incoming(Packet{body:Body::Ack(ack),..}) if ack==id).then_some(())
         })?;
+        exchange_maximum_buddy_icon(&alice, &a, &bob, &b)?;
         alice.stop();
         bob.stop();
         Ok(())

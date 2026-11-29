@@ -246,11 +246,19 @@ mod tests {
         let friend = Identity::default().card(record, "Backup buddy".into());
         profile.add(friend, "Bandmates", true)?;
         profile.away.insert("Dinner".into(), "Back at 8".into());
+        {
+            let mut original = tempfile::NamedTempFile::new_in(dir.path())?;
+            original.write_all(crate::buddy_icons::bundled(2).bytes)?;
+            profile.custom_icon = Some(crate::model::encode(&crate::buddy_icons::read_import(
+                original.path(),
+            )?));
+        }
         let (vault, recovery) = Vault::create("my profile password")?;
         vault.export_backup(&source, &profile)?;
         let bytes = fs::read(&source)?;
         assert!(!String::from_utf8_lossy(&bytes).contains(&secret));
         assert!(!String::from_utf8_lossy(&bytes).contains("Bandmates"));
+        assert!(!String::from_utf8_lossy(&bytes).contains(profile.custom_icon.as_deref().unwrap()));
         assert!(vault.export_backup(&source, &profile).is_err());
         assert_eq!(fs::read(&source)?, bytes);
         assert!(Vault::restore_backup(&source, &destination, "incorrect", false).is_err());
@@ -269,6 +277,42 @@ mod tests {
         let previous = fs::read(&destination)?;
         assert!(Vault::restore_backup(&source, &destination, &recovery, true).is_err());
         assert_eq!(fs::read(&destination)?, previous);
+        Ok(())
+    }
+
+    #[test]
+    fn restores_all_four_alpha_icon_choices() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let (vault, key) = Vault::create("alpha password")?;
+        let public = crate::model::encode(&[7; 32]);
+        let secret = crate::model::encode(&[9; 32]);
+        let mut alpha = Settings {
+            address_owner: Some((
+                format!("VLD0:{public}").parse()?,
+                format!("VLD0:{public}:{secret}").parse()?,
+            )),
+            ..Default::default()
+        };
+        for (id, expected) in ["Air Mail", "Starfield", "Side B", "Diamond Key"]
+            .iter()
+            .enumerate()
+        {
+            alpha.icon = id;
+            let json = serde_json::to_value(&alpha)?;
+            assert!(json.get("custom_icon").is_none());
+            let legacy = dir.path().join("alpha.json");
+            fs::write(&legacy, serde_json::to_vec(&json)?)?;
+            assert!(
+                matches!(inspect(&legacy)?, Existing::Legacy(p) if p.icon == id && p.custom_icon.is_none())
+            );
+            let backup = dir.path().join(format!("{id}.vaimbackup"));
+            let destination = dir.path().join(format!("restored-{id}"));
+            vault.export_backup(&backup, &alpha)?;
+            Vault::restore_backup(&backup, &destination, &key, true)?;
+            let (_, prefs) = Vault::unlock(&destination, &key, true)?;
+            assert!(prefs.custom_icon.is_none());
+            assert_eq!(crate::buddy_icons::bundled(prefs.icon).name, *expected);
+        }
         Ok(())
     }
 

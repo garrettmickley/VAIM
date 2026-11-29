@@ -1,5 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+mod buddy_icons;
 mod classic;
+mod icon_transfer;
 mod model;
 mod network;
 mod session_lock;

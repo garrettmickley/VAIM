@@ -8,6 +8,8 @@ For help installing VAIM, adding your first buddy, and using the desktop app, st
 
 Run `cargo run --locked -- --demo` for an offline Buddy List with three sample friends. Double-click cassetteKid to try an IM or use Get Info on paperSatellite to read an away message. The demo uses a temporary profile and simulated replies.
 
+In **My VAIM → Edit Profile…**, preview eight original buddy icons or import a 48×48 or 50×50 GIF or JPEG under 7,168 bytes. Online buddies see the saved artwork in IMs and Get Info. **Get Info → Save Buddy Icon As…** exports the original file, including GIF animation. A custom icon stays in your encrypted profile and backup. Accepted buddies request the image over their encrypted connection when its fingerprint changes.
+
 Run `cargo run --locked` for the real client. On Ubuntu 24.04 the build requires the development packages listed in the desktop workflow. macOS requires Xcode Command Line Tools. Windows uses the MSVC Rust toolchain and Visual Studio C++ Build Tools.
 
 Choose a screen name, create a local password, and save the offline recovery key. Returning users enter their password to sign on. Once the status reads **Online**, open **Add Buddy → Copy My Invite** and give the invite to a friend through a channel you already use. They paste it into Add Buddy on their computer. Accept their request in your Buddy List. Both people need to be signed on for live IMs. Use **My VAIM → Edit Profile** to set a buddy icon and formatted profile, or **Away…** to save a named away message. Press Enter to send an IM and Shift+Enter for a new line.
@@ -22,7 +24,7 @@ The embedded Veilid node publishes a private route in a persistent network addre
 
 ## Build and acceptance
 
-Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network, exchanges an invite and an IM, and waits for a receipt. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network. Run `cargo test --locked restart_preserves_invite -- --ignored --nocapture` on the public network to check that a buddy can still reach a migrated profile using its original invite after an encrypted backup is restored into a fresh data directory.
+Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network. They exchange an invite, an IM and its receipt, then transfer a 7,167-byte animated buddy icon and compare the received bytes with the original. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network. Run `cargo test --locked restart_preserves_invite -- --ignored --nocapture` on the public network to check that a buddy can still reach a migrated profile using its original invite after an encrypted backup is restored into a fresh data directory.
 
 To check system locking on a desktop, sign on with a test profile, set an away message, and leave two IM windows open with drafts. Lock and unlock the computer. VAIM should ask for its own password and hide both windows. Have a buddy send an IM while VAIM is locked and confirm they receive the away reply. Unlock VAIM and check that the message and drafts are there. Sign off and back on to check that the conversations and drafts have cleared.
 

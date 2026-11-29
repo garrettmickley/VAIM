@@ -6,6 +6,9 @@ edition = "2021"
 [dependencies]
 anyhow = "1"
 base64 = "0.22"
+gif = { version = "0.14", default-features = false, features = ["std"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg"] }
+sha2 = "0.10"
 crypto_box = { version = "0.9", features = ["seal"] }
 directories = "6"
 ed25519-dalek = { version = "2", features = ["rand_core"] }

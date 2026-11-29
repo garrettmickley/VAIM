@@ -1,12 +1,15 @@
 mod auth;
+mod buddy_icons;
 use crate::model::Style;
 use crate::vault::Vault;
 use crate::{
     classic::*,
+    icon_transfer::{self, IconTransfers},
     model::*,
     network::{Event, Link},
 };
 use auth::{Form, Page};
+use buddy_icons::{IconTextures, ProfileDraft};
 use eframe::egui::*;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -60,6 +63,9 @@ enum Dialog {
 pub struct App {
     path: PathBuf,
     prefs: Settings,
+    profile_draft: Option<ProfileDraft>,
+    icon_transfers: IconTransfers,
+    icon_textures: IconTextures,
     vault: Option<Vault>,
     auth: Form,
     locked: bool,
@@ -94,6 +100,9 @@ impl App {
         Self {
             path,
             prefs,
+            profile_draft: None,
+            icon_transfers: IconTransfers::default(),
+            icon_textures: IconTextures::default(),
             vault: None,
             auth: Form::default(),
             locked: false,
@@ -160,7 +169,7 @@ impl App {
                         .then(|| "Making a mixtape. Back after side B.".into()),
                     profile: "Usually here after school.".into(),
                     style: Default::default(),
-                    icon: 2,
+                    icon: if b.card.name == "cassetteKid" { 2 } else { 0 },
                 },
             );
         }
@@ -210,6 +219,9 @@ impl App {
         }
         self.me = None;
         self.live.clear();
+        self.icon_transfers.clear();
+        self.icon_textures.clear();
+        self.profile_draft = None;
         self.chats.clear();
         self.announced.clear();
         self.replied.clear();
@@ -263,6 +275,15 @@ impl App {
             profile: self.prefs.profile.clone(),
             style: self.prefs.profile_style.clone(),
             icon: self.prefs.icon,
+            icon_hash: icon_transfer::stored_hash(self.prefs.custom_icon.as_deref()),
+        }
+    }
+    fn peer_icon_bytes(&self, id: &str) -> Option<&[u8]> {
+        let live = self.live.get(id)?;
+        if self.icon_transfers.has_custom(id) {
+            self.icon_transfers.icon(id)
+        } else {
+            Some(crate::buddy_icons::bundled(live.icon).bytes)
         }
     }
     fn broadcast(&self, b: Body) {
@@ -307,6 +328,8 @@ impl App {
                 Event::Offline(s) => {
                     self.me = None;
                     self.live.clear();
+                    self.icon_transfers.clear();
+                    self.icon_textures.clear();
                     self.status = s;
                 }
                 Event::SendFailed(peer, id, when) => {
@@ -328,6 +351,7 @@ impl App {
         }
         self.live
             .retain(|_, l| l.seen.elapsed() < Duration::from_secs(65));
+        self.icon_transfers.retain(|id| self.live.contains_key(id));
     }
     fn ping(&mut self) {
         self.last_ping = Instant::now();
@@ -384,6 +408,7 @@ impl App {
                 profile,
                 style,
                 icon,
+                icon_hash,
             } => {
                 if self.prefs.buddies[&id].card.name != p.from.name {
                     self.prefs.buddies.get_mut(&id).unwrap().card.name = p.from.name;
@@ -399,9 +424,24 @@ impl App {
                         seen: Instant::now(),
                     },
                 );
+                if let Some(request) =
+                    self.icon_transfers
+                        .advertise(&id, icon_hash.as_deref(), Instant::now())
+                {
+                    self.send(&id, request);
+                }
                 if self.announced.insert(id) && Instant::now() > self.quiet_until {
                     self.tone(440.);
                 }
+            }
+            Body::IconRequest(hash) => {
+                if let Some(reply) = icon_transfer::reply(&hash, self.prefs.custom_icon.as_deref())
+                {
+                    self.send(&id, reply);
+                }
+            }
+            Body::IconData { hash, data } => {
+                self.icon_transfers.receive(&id, &hash, &data);
             }
             Body::Chat(n) => {
                 let chat = self.chats.entry(id.clone()).or_default();
@@ -434,6 +474,7 @@ impl App {
                 }
             }
             Body::Bye => {
+                self.icon_transfers.forget(&id);
                 self.announced.remove(&id);
                 if self.live.remove(&id).is_some() {
                     self.tone(290.);
@@ -488,6 +529,7 @@ impl App {
         self.prefs.buddies.remove(id);
         self.prefs.requests.remove(id);
         self.live.remove(id);
+        self.icon_transfers.forget(id);
         self.chats.remove(id);
         self.persist();
     }
@@ -500,6 +542,9 @@ impl App {
                     ("Blocked Buddies…", Dialog::Blocked),
                 ] {
                     if ui.button(title).clicked() {
+                        if d == Dialog::Profile && self.dialog != Some(Dialog::Profile) {
+                            self.begin_profile_edit();
+                        }
                         self.dialog = Some(d);
                         ui.close_menu();
                     }
@@ -720,14 +765,24 @@ impl App {
             Dialog::Group => "Move to Group",
             Dialog::Blocked => "Blocked Buddies",
         };
+        let mut viewport = ViewportBuilder::default().with_title(format!("VAIM — {title}"));
+        viewport = if dialog == Dialog::Profile {
+            viewport
+                .with_inner_size([394., 484.])
+                .with_min_inner_size([352., 320.])
+        } else {
+            viewport.with_inner_size([355., 315.])
+        };
         ctx.show_viewport_immediate(
             ViewportId::from_hash_of(("dialog", title)),
-            ViewportBuilder::default()
-                .with_title(format!("VAIM — {title}"))
-                .with_inner_size([355., 315.]),
+            viewport,
             |ctx, _| {
                 if ctx.input(|i| i.viewport().close_requested()) {
-                    self.dialog = None;
+                    if dialog == Dialog::Profile {
+                        self.cancel_profile_edit();
+                    } else {
+                        self.dialog = None;
+                    }
                     return;
                 }
                 CentralPanel::default().show(ctx, |ui| {
@@ -774,54 +829,8 @@ impl App {
                                 }
                             }
                         }
-                        Dialog::Profile => {
-                            ui.label("Buddy icon");
-                            ui.horizontal(|ui| {
-                                for (i, label) in ICONS.iter().enumerate() {
-                                    ui.selectable_value(&mut self.prefs.icon, i, *label);
-                                }
-                            });
-                            ui.label("Personal profile");
-                            ui.add(
-                                TextEdit::multiline(&mut self.prefs.profile)
-                                    .char_limit(1000)
-                                    .desired_rows(5),
-                            );
-                            style_picker(ui, &mut self.prefs.profile_style);
-                            if ui.button("Save Profile").clicked() {
-                                self.persist();
-                                self.broadcast(self.presence());
-                                self.dialog = None;
-                            }
-                        }
-                        Dialog::Info => {
-                            if let Some(b) = self.prefs.buddies.get(&self.selected) {
-                                if let Some(l) = self.live.get(&self.selected) {
-                                    ui.heading(format!(
-                                        "{}  {}",
-                                        ICONS[l.icon % ICONS.len()],
-                                        b.card.name
-                                    ));
-                                    if let Some(a) = &l.away {
-                                        ui.strong("Away Message");
-                                        ui.label(a);
-                                    } else {
-                                        ui.label("Available");
-                                    }
-                                    ui.separator();
-                                    ui.label(styled(&l.profile, &l.style));
-                                } else {
-                                    ui.heading(&b.card.name);
-                                    ui.label(if b.accepted {
-                                        "Offline"
-                                    } else {
-                                        "Waiting for buddy approval"
-                                    });
-                                }
-                            } else {
-                                ui.label("Select a buddy first.");
-                            }
-                        }
+                        Dialog::Profile => self.edit_profile_ui(ui),
+                        Dialog::Info => self.buddy_info_ui(ui),
                         Dialog::Group => {
                             ui.label("Group name");
                             ui.text_edit_singleline(&mut self.group);
@@ -909,6 +918,9 @@ impl App {
             };
             let name = peer.card.name.clone();
             let online = self.me.is_some() && self.live.contains_key(&id);
+            let icon = self
+                .peer_icon_bytes(&id)
+                .and_then(|bytes| self.icon_textures.frame(ctx, bytes, true));
             let mut outgoing = None;
             let mut retry = None;
             let mut changed = false;
@@ -924,6 +936,45 @@ impl App {
                         chat.open = false;
                         return;
                     }
+                    let controls = TopBottomPanel::bottom(Id::new(("im-controls", &id)))
+                        .frame(Frame::central_panel(&ctx.style()))
+                        .show_separator_line(false)
+                        .show(ctx, |ui| {
+                            changed |= style_picker(ui, &mut self.prefs.style);
+                            let response =
+                                buddy_icons::composer(ui, &mut chat.draft, icon.as_ref());
+                            if chat.lines.is_empty()
+                                && ctx.input(|i| i.viewport().focused.unwrap_or(false))
+                                && !ui.memory(|m| m.has_focus(response.id))
+                                && ctx.memory(|m| m.focused().is_none())
+                            {
+                                response.request_focus();
+                            }
+                            let enter = response.has_focus()
+                                && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
+                            ui.allocate_ui_with_layout(
+                                vec2(ui.available_width(), ui.spacing().interact_size.y),
+                                Layout::right_to_left(Align::Center),
+                                |ui| {
+                                    let ready = online && !chat.draft.trim().is_empty();
+                                    if ui.add_enabled(ready, Button::new("Send")).clicked()
+                                        || (enter && ready)
+                                    {
+                                        outgoing = Some(std::mem::take(&mut chat.draft));
+                                        response.request_focus();
+                                    }
+                                    if ui.button("Get Info").clicked() {
+                                        self.selected = id.clone();
+                                        self.dialog = Some(Dialog::Info);
+                                    }
+                                },
+                            );
+                            ui.small("Your local transcript clears when you sign off.");
+                        });
+                    // The first pass measures the controls at their natural height.
+                    if controls.response.rect.bottom() > ctx.screen_rect().bottom() + 1. {
+                        ctx.request_discard("Measuring the IM controls");
+                    }
                     CentralPanel::default().show(ctx, |ui| {
                         ui.horizontal(|ui| {
                             ui.strong(&name);
@@ -935,14 +986,11 @@ impl App {
                                 "Online"
                             });
                         });
-                        let height = (ui.available_height() - 155.).max(65.);
                         paper().show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
                             ScrollArea::vertical()
                                 .stick_to_bottom(true)
-                                .max_height(height)
+                                .auto_shrink([false, false])
                                 .show(ui, |ui| {
-                                    ui.set_min_height(height);
                                     for l in &chat.lines {
                                         ui.horizontal_wrapped(|ui| {
                                             ui.spacing_mut().item_spacing.x = 3.;
@@ -987,37 +1035,6 @@ impl App {
                                     }
                                 });
                         });
-                        changed = style_picker(ui, &mut self.prefs.style);
-                        let response = ui.add(
-                            TextEdit::multiline(&mut chat.draft)
-                                .char_limit(3000)
-                                .desired_width(f32::INFINITY)
-                                .desired_rows(2)
-                                .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter)),
-                        );
-                        if chat.lines.is_empty()
-                            && ctx.input(|i| i.viewport().focused.unwrap_or(false))
-                            && !ui.memory(|m| m.has_focus(response.id))
-                            && ctx.memory(|m| m.focused().is_none())
-                        {
-                            response.request_focus();
-                        }
-                        let enter = response.has_focus()
-                            && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let ready = online && !chat.draft.trim().is_empty();
-                            if ui.add_enabled(ready, Button::new("Send")).clicked()
-                                || (enter && ready)
-                            {
-                                outgoing = Some(std::mem::take(&mut chat.draft));
-                                response.request_focus();
-                            }
-                            if ui.button("Get Info").clicked() {
-                                self.selected = id.clone();
-                                self.dialog = Some(Dialog::Info);
-                            }
-                        });
-                        ui.small("Your local transcript clears when you sign off.");
                     });
                 },
             );
@@ -1031,6 +1048,7 @@ impl App {
                 self.post(&id, t, false);
             }
         }
+        self.icon_textures.finish_pass();
     }
 }
 fn group_name(g: &str) -> &str {
@@ -1254,6 +1272,64 @@ mod tests {
         a.stop();
         b.stop();
     }
+    #[test]
+    fn two_clients_exchange_only_current_icons_from_accepted_buddies() {
+        let (_dir_a, mut alice, _) = setup();
+        let (_dir_b, mut bob, _) = setup();
+        let a = alice.me.clone().unwrap();
+        let b = bob.me.clone().unwrap();
+        alice.prefs.add(b.clone(), "Buddies", true).unwrap();
+        bob.prefs.add(a.clone(), "Buddies", true).unwrap();
+        let (link, mut a_to_b) = Link::test_channel();
+        alice.link = Some(link);
+        let (link, mut b_to_a) = Link::test_channel();
+        bob.link = Some(link);
+        let deliver = |app: &mut App, from: &Card, body| {
+            app.receive(Packet {
+                from: from.clone(),
+                body,
+            });
+        };
+        let tape = crate::buddy_icons::bundled(2).bytes;
+        let stars = crate::buddy_icons::bundled(1).bytes;
+        alice.prefs.custom_icon = Some(encode(tape));
+        deliver(&mut bob, &a, alice.presence());
+        assert!(bob.peer_icon_bytes(&a.id).is_none());
+        deliver(&mut alice, &b, b_to_a.try_recv().unwrap().1);
+        let old = a_to_b.try_recv().unwrap().1;
+        alice.prefs.custom_icon = Some(encode(stars));
+        deliver(&mut bob, &a, alice.presence());
+        deliver(&mut bob, &a, old);
+        assert!(bob.peer_icon_bytes(&a.id).is_none());
+        deliver(&mut alice, &b, b_to_a.try_recv().unwrap().1);
+        deliver(&mut bob, &a, a_to_b.try_recv().unwrap().1);
+        assert_eq!(bob.peer_icon_bytes(&a.id), Some(stars));
+        deliver(&mut bob, &a, alice.presence());
+        assert!(b_to_a.try_recv().is_err());
+
+        deliver(&mut bob, &a, Body::Bye);
+        assert!(bob.peer_icon_bytes(&a.id).is_none());
+        alice.prefs.custom_icon = None;
+        alice.prefs.icon = 5;
+        deliver(&mut bob, &a, alice.presence());
+        assert_eq!(
+            bob.peer_icon_bytes(&a.id),
+            Some(crate::buddy_icons::bundled(5).bytes)
+        );
+
+        bob.prefs.custom_icon = Some(encode(tape));
+        bob.prefs.buddies.get_mut(&a.id).unwrap().accepted = false;
+        let request = Body::IconRequest(icon_transfer::fingerprint(tape));
+        deliver(&mut bob, &a, request.clone());
+        assert!(b_to_a.try_recv().is_err());
+        bob.block(&a.id);
+        assert!(matches!(b_to_a.try_recv().unwrap().1, Body::Bye));
+        deliver(&mut bob, &a, request);
+        deliver(&mut bob, &a, alice.presence());
+        assert!(b_to_a.try_recv().is_err());
+        assert!(bob.peer_icon_bytes(&a.id).is_none());
+    }
+
     #[test]
     fn two_client_delivery_with_lost_ack() {
         let (_a, mut sender, _) = setup();
