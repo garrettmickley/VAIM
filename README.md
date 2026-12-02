@@ -4,6 +4,8 @@ Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 f
 
 For help installing VAIM, adding your first buddy, and using the desktop app, start with the [VAIM user guide](docs/user-guide.md).
 
+See the [changelog](CHANGELOG.md) for changes in each beta.
+
 The sign-on window shows the installed version. From a terminal, run `vaim --version` to check it without opening a profile.
 
 ## Try it
