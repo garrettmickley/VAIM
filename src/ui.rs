@@ -1059,7 +1059,7 @@ impl App {
                                                 ui.small("Sending…");
                                             }
                                             if l.mine && delivery == Delivery::Delivered {
-                                                ui.small("✓").on_hover_text("Delivered");
+                                                delivery_check(ui);
                                             }
                                             if l.mine
                                                 && delivery == Delivery::Unconfirmed

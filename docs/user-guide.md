@@ -1,6 +1,6 @@
 # Getting started with VAIM
 
-This guide covers VAIM **1.0.0-beta.2**, the version currently in development. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
+This guide covers VAIM **1.0.0-beta.3**, the version currently in development. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
 
 ## Install VAIM on your Mac
 
@@ -34,7 +34,7 @@ The screenshot shows sample buddies from the demo. Your own list starts empty. A
 
 ## Have a conversation
 
-Each buddy gets a separate IM window. Use the toolbar above the typing area to change your font, color, bold, or italics. **Enter** sends the message and **Shift+Enter** starts a new line. A **✓** beside your message means your friend’s app received it. They may still be away from their keyboard.
+Each buddy gets a separate IM window. Use the toolbar above the typing area to change your font, color, bold, or italics. **Enter** sends the message and **Shift+Enter** starts a new line. A check mark beside your message means your friend’s app received it. Hover over the mark to see **Delivered**. Your friend may still be away from their keyboard.
 
 Your IM or automatic away reply shows **Sending…** while VAIM waits for the other app to acknowledge it. A check mark confirms receipt. A send failure or 30 seconds without confirmation makes Retry available. A late confirmation still changes the status to a check mark.
 

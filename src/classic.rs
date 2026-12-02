@@ -190,6 +190,18 @@ pub fn tool_button(ui: &mut Ui, label: &str, enabled: bool) -> Response {
     response
 }
 
+pub fn delivery_check(ui: &mut Ui) {
+    let (rect, response) = ui.allocate_exact_size(vec2(12., 12.), Sense::hover());
+    let center = rect.center();
+    let bend = center + vec2(-1., 3.);
+    let stroke = Stroke::new(1.5, ui.visuals().text_color());
+    let painter = ui.painter();
+    painter.line_segment([center + vec2(-4., 0.), bend], stroke);
+    painter.line_segment([bend, center + vec2(4., -3.)], stroke);
+    response.widget_info(|| WidgetInfo::labeled(WidgetType::Label, ui.is_enabled(), "Delivered"));
+    response.on_hover_text("Delivered");
+}
+
 pub fn buddy_mark(ui: &mut Ui, status: &str) {
     let (r, _) = ui.allocate_exact_size(vec2(12., 14.), Sense::hover());
     let c = r.center();

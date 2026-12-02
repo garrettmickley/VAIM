@@ -1,6 +1,6 @@
 # VAIM
 
-Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. The current development version is **1.0.0-beta.2**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
+Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. The current development version is **1.0.0-beta.3**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
 
 For help installing VAIM, adding your first buddy, and using the desktop app, start with the [VAIM user guide](docs/user-guide.md).
 
@@ -22,7 +22,7 @@ Both people need to be signed on for live IMs. Use **My VAIM → Edit Profile** 
 
 The profile stores your identity keys, buddies, pending requests, groups, saved away messages, and preferences. The password-protected build encrypts the local profile using Argon2id and XChaCha20-Poly1305. Store the recovery key separately from the profile. Choose **My VAIM → Back Up Profile…** to export an encrypted snapshot including the owner key for your Veilid address. On a fresh installation, choose **Restore Encrypted Backup…** before creating a profile. Use the password or recovery key from when you exported it. Share the invite produced by the app. Keep the profile directory private.
 
-Closing an IM window keeps the conversation for this session. Signing off or quitting clears local transcripts and drafts. A peer’s copy follows that peer’s session. Outgoing IMs and automatic away replies show **Sending…** until the receiving app acknowledges them with a check mark. A send failure or 30 seconds without a receipt enables **Retry**. Retrying uses the original message ID so the buddy’s app can recognize a duplicate. A late receipt still confirms delivery.
+Closing an IM window keeps the conversation for this session. Signing off or quitting clears local transcripts and drafts. A peer’s copy follows that peer’s session. Outgoing IMs and automatic away replies show **Sending…** until the receiving app acknowledges them. VAIM then draws a check mark beside the message, independent of the chat font. A send failure or 30 seconds without a receipt enables **Retry**. Retrying uses the original message ID so the buddy’s app can recognize a duplicate. A late receipt still confirms delivery.
 
 The embedded Veilid node publishes a private route in a persistent network address record. VAIM encrypts each application packet to its intended recipient and verifies the sender’s signature. If Veilid reports an invalid target or a lost connection during a send, VAIM looks up the buddy’s route again and retries once. Buddies exchange presence directly. The app implements no central account directory or offline message service.
 
