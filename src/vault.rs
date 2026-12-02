@@ -229,7 +229,7 @@ impl Vault {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Identity;
+    use crate::model::{AwayMessage, Identity, Style};
     #[test]
     fn backup_round_trip_and_failed_imports() -> Result<()> {
         let dir = tempfile::tempdir()?;
@@ -245,7 +245,16 @@ mod tests {
         };
         let friend = Identity::default().card(record, "Backup buddy".into());
         profile.add(friend, "Bandmates", true)?;
-        profile.away.insert("Dinner".into(), "Back at 8".into());
+        let dinner = AwayMessage {
+            text: "Back at 8".into(),
+            style: Style {
+                color: 2,
+                font: 1,
+                bold: true,
+                italic: true,
+            },
+        };
+        profile.away.insert("Dinner".into(), dinner.clone());
         {
             let mut original = tempfile::NamedTempFile::new_in(dir.path())?;
             original.write_all(crate::buddy_icons::bundled(2).bytes)?;
@@ -271,6 +280,7 @@ mod tests {
         assert!(!destination.exists());
         Vault::restore_backup(&source, &destination, &recovery, true)?;
         let restored = Vault::unlock(&destination, "my profile password", false)?.1;
+        assert_eq!(restored.away["Dinner"], dinner);
         assert_eq!(
             serde_json::to_value(&restored)?,
             serde_json::to_value(&profile)?
@@ -282,7 +292,7 @@ mod tests {
     }
 
     #[test]
-    fn restores_all_four_alpha_icon_choices() -> Result<()> {
+    fn restores_alpha_away_messages_and_all_four_icon_choices() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let (vault, key) = Vault::create("alpha password")?;
         let public = crate::model::encode(&[7; 32]);
@@ -300,22 +310,31 @@ mod tests {
             .enumerate()
         {
             alpha.icon = id;
-            let json = serde_json::to_value(&alpha)?;
+            let mut json = serde_json::to_value(&alpha)?;
+            json["away"] = serde_json::json!({"Dinner": "Back at 8"});
             assert!(json.get("custom_icon").is_none());
             assert!(json.get("show_icon").is_none());
             let legacy = dir.path().join("alpha.json");
-            fs::write(&legacy, serde_json::to_vec(&json)?)?;
+            let plain = serde_json::to_vec(&json)?;
+            fs::write(&legacy, &plain)?;
             assert!(
                 matches!(inspect(&legacy)?, Existing::Legacy(p) if p.icon == id && p.custom_icon.is_none())
             );
             let backup = dir.path().join(format!("{id}.vaimbackup"));
             let destination = dir.path().join(format!("restored-{id}"));
-            vault.export_backup(&backup, &alpha)?;
+            let envelope = Envelope {
+                vaim_vault: 1,
+                slots: vault.slots.clone(),
+                profile: Boxed::seal(&vault.key, &vault.slots.profile_aad()?, &plain)?,
+            };
+            fs::write(&backup, serde_json::to_vec(&envelope)?)?;
             Vault::restore_backup(&backup, &destination, &key, true)?;
             let (_, prefs) = Vault::unlock(&destination, &key, true)?;
             assert!(prefs.custom_icon.is_none());
             assert!(prefs.show_icon);
             assert_eq!(crate::buddy_icons::bundled(prefs.icon).name, *expected);
+            assert_eq!(prefs.away["Dinner"].text, "Back at 8");
+            assert_eq!(prefs.away["Dinner"].style, Style::default());
         }
         Ok(())
     }

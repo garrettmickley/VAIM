@@ -456,6 +456,7 @@ mod tests {
             Body::Presence {
                 profile: "My buddy icon".into(),
                 away: None,
+                away_style: None,
                 style: Default::default(),
                 icon: 0,
                 show_icon: true,

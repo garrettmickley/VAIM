@@ -279,7 +279,7 @@ impl App {
         let save = frame.is_some() && ui.button("Save Buddy Icon As…").clicked();
         if let Some(away) = &live.away {
             ui.strong("Away Message");
-            ui.label(away);
+            ui.label(styled(&away.text, &away.style));
         } else {
             ui.label("Available");
         }

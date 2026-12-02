@@ -15,7 +15,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>VAIM</string>
 <key>CFBundleDisplayName</key><string>VAIM Beta</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>4</string>
+<key>CFBundleVersion</key><string>5</string>
 <key>CFBundleShortVersionString</key><string>${release%%-*}</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>

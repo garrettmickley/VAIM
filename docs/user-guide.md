@@ -1,6 +1,6 @@
 # Getting started with VAIM
 
-This guide covers VAIM **1.0.0-beta.4**, the version currently in development. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
+This guide covers VAIM **1.0.0-beta.5**, the version currently in development. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
 
 ## Install VAIM on your Mac
 
@@ -44,7 +44,13 @@ Closing an IM window keeps its conversation and draft available until you sign o
 
 ## Set an away message or edit your profile
 
-Click **Away…** at the bottom of the Buddy List. Give the message a **Name** you’ll recognize later, such as “Dinner,” then type what you want your friends to read, such as “Back around eight.” Click **Save and Go Away**. You can still receive IMs. Each buddy gets your automatic reply the first time they message you during that away period. Click **I’m Back** when you return. Next time, you can pick “Dinner” from **Saved messages**.
+Click **Away…** at the bottom of the Buddy List and type a message, such as “Back around eight.” Use the toolbar to choose Sans or Mono, pick a color, or turn on bold and italics. For a one-time message, click **Go Away**. Buddies can read it in **Get Info**, and each buddy receives it as an automatic reply the first time they send you an IM during that away period. Click **I’m Back** when you return.
+
+To keep a favorite, check **Save for later** and give it a name, such as “Dinner.” Click **Save** to keep it for another day or **Save and Go Away** to use it now. Next time, pick “Dinner” from **Saved messages** to bring back its text and formatting. To start fresh, choose **New Message** from the same list. A new message starts with your current IM font settings and keeps any changes you make in the away editor separate from your IMs.
+
+To make a change, choose **My VAIM → Away Message…**, select the saved message, and edit its name, text, or formatting. Click **Save Changes**. If you’re already using that message, buddies see the update in **Get Info**, and anyone who has already received your automatic reply won’t get a second one. You can also revise a one-time message while away by opening the same window, changing the text, and clicking **Update Away**.
+
+To remove a favorite, select it under **Saved messages**, click **Delete…**, then confirm with **Delete**. If you’re using it, the message stays active for the rest of this away period.
 
 For something you’d like buddies to see whenever you’re online, choose **My VAIM → Edit Profile…**, write a little about yourself, and click **Save Profile**. To read a friend’s profile or away message, select their name and click **Get Info**. You can silence the arrival, departure, and IM sounds under **My VAIM → Mute sounds**.
 

@@ -1,4 +1,5 @@
 mod auth;
+mod away;
 mod buddy_icons;
 #[cfg(test)]
 mod invite_retry_tests;
@@ -11,6 +12,7 @@ use crate::{
     network::{Event, Link},
 };
 use auth::{Form, Page};
+use away::AwayDraft;
 use buddy_icons::{IconTextures, ProfileDraft};
 use eframe::egui::*;
 use std::{
@@ -24,7 +26,7 @@ const INVITE_RETRY_INTERVAL: Duration = Duration::from_secs(60);
 
 struct Live {
     seen: Instant,
-    away: Option<String>,
+    away: Option<AwayMessage>,
     profile: String,
     style: Style,
     icon: usize,
@@ -85,14 +87,14 @@ pub struct App {
     status: String,
     live: BTreeMap<String, Live>,
     chats: BTreeMap<String, Chat>,
-    away: Option<String>,
+    away: Option<AwayMessage>,
+    away_saved_name: Option<String>,
+    away_draft: Option<AwayDraft>,
     replied: BTreeSet<String>,
     selected: String,
     dialog: Option<Dialog>,
     invite: String,
     group: String,
-    away_title: String,
-    away_text: String,
     issue: String,
     next_ping: Instant,
     invite_retries: VecDeque<(Instant, String)>,
@@ -124,13 +126,13 @@ impl App {
             live: Default::default(),
             chats: Default::default(),
             away: None,
+            away_saved_name: None,
+            away_draft: None,
             replied: Default::default(),
             selected: String::new(),
             dialog: None,
             invite: String::new(),
             group: "Buddies".into(),
-            away_title: String::new(),
-            away_text: String::new(),
             issue: String::new(),
             next_ping: Instant::now() + PRESENCE_INTERVAL,
             invite_retries: VecDeque::new(),
@@ -175,8 +177,14 @@ impl App {
                 id.clone(),
                 Live {
                     seen: Instant::now(),
-                    away: (b.card.name == "paperSatellite")
-                        .then(|| "Making a mixtape. Back after side B.".into()),
+                    away: (b.card.name == "paperSatellite").then(|| AwayMessage {
+                        text: "Making a mixtape. Back after side B.".into(),
+                        style: Style {
+                            italic: true,
+                            color: 2,
+                            ..Default::default()
+                        },
+                    }),
                     profile: "Usually here after school.".into(),
                     style: Default::default(),
                     icon: 0,
@@ -238,13 +246,13 @@ impl App {
         self.announced.clear();
         self.replied.clear();
         self.away = None;
+        self.away_saved_name = None;
+        self.away_draft = None;
         self.signed = false;
         self.selected.clear();
         self.dialog = None;
         self.issue.clear();
         self.invite.clear();
-        self.away_title.clear();
-        self.away_text.clear();
         self.group = "Buddies".into();
         self.vault = None;
         self.auth = Form::default();
@@ -283,7 +291,8 @@ impl App {
     }
     fn presence(&self) -> Body {
         Body::Presence {
-            away: self.away.clone(),
+            away: self.away.as_ref().map(|message| message.text.clone()),
+            away_style: self.away.as_ref().map(|message| message.style.clone()),
             profile: self.prefs.profile.clone(),
             style: self.prefs.profile_style.clone(),
             icon: self.prefs.icon,
@@ -444,6 +453,7 @@ impl App {
             }
             Body::Presence {
                 away,
+                away_style,
                 profile,
                 style,
                 icon,
@@ -457,7 +467,10 @@ impl App {
                 self.live.insert(
                     id.clone(),
                     Live {
-                        away,
+                        away: away.map(|text| AwayMessage {
+                            text,
+                            style: away_style.unwrap_or_default(),
+                        }),
                         profile,
                         style,
                         icon,
@@ -499,9 +512,9 @@ impl App {
                 }
                 self.send(&id, Body::Ack(n.id));
                 if new && !n.auto {
-                    if let Some(text) = self.away.clone() {
+                    if let Some(message) = &self.away {
                         if self.replied.insert(id.clone()) {
-                            self.post(&id, text, true);
+                            self.post_note(&id, message.clone().into_auto_reply());
                         }
                     }
                 }
@@ -525,33 +538,45 @@ impl App {
             _ => (),
         }
     }
-    fn post(&mut self, id: &str, text: String, auto: bool) {
-        let note = Note {
-            id: token(),
-            text,
-            style: self.prefs.style.clone(),
-            auto,
-        };
+    fn post_note(&mut self, id: &str, note: Note) {
         let delivery = self.send_note(id, &note);
         self.chats.entry(id.into()).or_default().lines.push(Line {
             note,
             mine: true,
             delivery,
         });
-        if self.demo && !auto {
-            let text = self
-                .live
-                .get(id)
-                .and_then(|b| b.away.clone())
-                .unwrap_or_else(|| "hey! this is the local VAIM demo.".into());
+    }
+    fn post(&mut self, id: &str, text: String) {
+        self.post_note(
+            id,
+            Note {
+                id: token(),
+                text,
+                style: self.prefs.style.clone(),
+                auto: false,
+            },
+        );
+        if self.demo {
+            let reply = match self.live.get(id).and_then(|buddy| buddy.away.as_ref()) {
+                Some(away) => {
+                    // The demo buddy stays away for this entire session.
+                    if self.chats[id]
+                        .lines
+                        .iter()
+                        .any(|line| !line.mine && line.note.auto)
+                    {
+                        return;
+                    }
+                    away.clone()
+                }
+                None => AwayMessage {
+                    text: "hey! this is the local VAIM demo.".into(),
+                    ..Default::default()
+                },
+            };
             self.receive(Packet {
                 from: self.prefs.buddies[id].card.clone(),
-                body: Body::Chat(Note {
-                    id: token(),
-                    text,
-                    style: Default::default(),
-                    auto: true,
-                }),
+                body: Body::Chat(reply.into_auto_reply()),
             });
         }
     }
@@ -614,8 +639,12 @@ impl App {
                     ("Blocked Buddies…", Dialog::Blocked),
                 ] {
                     if ui.button(title).clicked() {
-                        if d == Dialog::Profile && self.dialog != Some(Dialog::Profile) {
-                            self.begin_profile_edit();
+                        if self.dialog.as_ref() != Some(&d) {
+                            match d {
+                                Dialog::Profile => self.begin_profile_edit(),
+                                Dialog::Away => self.begin_away_edit(),
+                                _ => (),
+                            }
                         }
                         self.dialog = Some(d);
                         ui.close_menu();
@@ -830,15 +859,16 @@ impl App {
         });
         if self.away.is_some() {
             if ui.button("I’m Back").clicked() {
-                self.away = None;
-                self.replied.clear();
-                self.broadcast(self.presence());
+                self.return_from_away();
             }
-        } else if ui.button("Away…").clicked() {
-            self.dialog = Some(Dialog::Away);
+        } else if ui.button("Away…").clicked() && self.dialog != Some(Dialog::Away) {
+            self.begin_away_edit();
         }
     }
     fn dialog(&mut self, ctx: &Context) {
+        if self.dialog != Some(Dialog::Away) {
+            self.away_draft = None;
+        }
         let Some(dialog) = self.dialog.clone() else {
             return;
         };
@@ -856,6 +886,10 @@ impl App {
             viewport
                 .with_inner_size([355., 315.])
                 .with_min_inner_size([320., 240.])
+        } else if dialog == Dialog::Away {
+            viewport
+                .with_inner_size([385., 350.])
+                .with_min_inner_size([320., 240.])
         } else {
             viewport.with_inner_size([355., 315.])
         };
@@ -868,6 +902,7 @@ impl App {
                         self.cancel_profile_edit();
                     } else {
                         self.dialog = None;
+                        self.away_draft = None;
                     }
                     return;
                 }
@@ -952,47 +987,7 @@ impl App {
                                 self.dialog = None;
                             }
                         }
-                        Dialog::Away => {
-                            ComboBox::from_label("Saved messages")
-                                .selected_text(if self.away_title.is_empty() {
-                                    "Choose…"
-                                } else {
-                                    &self.away_title
-                                })
-                                .show_ui(ui, |ui| {
-                                    for (k, v) in &self.prefs.away {
-                                        if ui.selectable_label(false, k).clicked() {
-                                            self.away_title = k.clone();
-                                            self.away_text = v.clone();
-                                        }
-                                    }
-                                });
-                            ui.label("Name");
-                            ui.add(TextEdit::singleline(&mut self.away_title).char_limit(64));
-                            ui.label("Away message");
-                            ui.add(
-                                TextEdit::multiline(&mut self.away_text)
-                                    .char_limit(1000)
-                                    .desired_rows(4),
-                            );
-                            if ui
-                                .add_enabled(
-                                    !self.away_text.trim().is_empty()
-                                        && !self.away_title.trim().is_empty(),
-                                    Button::new("Save and Go Away"),
-                                )
-                                .clicked()
-                            {
-                                self.prefs
-                                    .away
-                                    .insert(self.away_title.trim().into(), self.away_text.clone());
-                                self.persist();
-                                self.away = Some(self.away_text.clone());
-                                self.replied.clear();
-                                self.broadcast(self.presence());
-                                self.dialog = None;
-                            }
-                        }
+                        Dialog::Away => self.away_editor_ui(ui),
                         Dialog::Blocked => {
                             for id in self.prefs.blocked.clone() {
                                 ui.horizontal(|ui| {
@@ -1155,7 +1150,7 @@ impl App {
                 self.retry(&id, n);
             }
             if let Some(t) = outgoing {
-                self.post(&id, t, false);
+                self.post(&id, t);
             }
         }
         self.icon_textures.finish_pass();
@@ -1330,12 +1325,46 @@ mod tests {
         app.begin_profile_edit();
         app.dialog = Some(Dialog::Profile);
         assert!(displays(&mut app, "Upload…"));
+        app.begin_away_edit();
+        assert!(displays(&mut app, "Save for later"));
         app.selected = app.live.keys().next().unwrap().clone();
         app.dialog = Some(Dialog::Info);
         assert!(displays(&mut app, "Buddy Info"));
         app.dialog = None;
         app.open_chat();
         assert!(displays(&mut app, "Send"));
+    }
+
+    #[test]
+    fn demo_away_reply_matches_buddy_info_and_only_appears_once() {
+        let mut app = App::new(PathBuf::new(), Settings::default());
+        app.preview();
+        let (id, away) = app
+            .live
+            .iter()
+            .find_map(|(id, live)| Some((id.clone(), live.away.clone()?)))
+            .unwrap();
+        app.selected = id.clone();
+        let ctx = Context::default();
+        crate::classic::theme(&ctx);
+        let output = ctx.run(Default::default(), |ctx| {
+            CentralPanel::default().show(ctx, |ui| app.buddy_info_ui(ui));
+        });
+        assert!(output.shapes.iter().any(|shape| matches!(&shape.shape,
+            Shape::Text(text) if text.galley.text() == away.text && text.galley.job.sections.iter().any(
+                |section| section.format.color == PALETTE[away.style.color] && section.format.italics
+            )
+        )));
+        app.post(&id, "First IM".into());
+        app.post(&id, "Second IM".into());
+        let replies: Vec<_> = app.chats[&id]
+            .lines
+            .iter()
+            .filter(|line| !line.mine && line.note.auto)
+            .collect();
+        assert_eq!(replies.len(), 1);
+        assert_eq!(replies[0].note.text, away.text);
+        assert_eq!(replies[0].note.style, away.style);
     }
 
     pub(super) fn setup() -> (tempfile::TempDir, App, Card) {
@@ -1454,8 +1483,11 @@ mod tests {
         let second = b.me.clone().unwrap();
         a.prefs.add(second.clone(), "Friends", true).unwrap();
         b.prefs.add(first.clone(), "Friends", true).unwrap();
-        b.away = Some("brb".into());
-        a.post(&second.id, "hello".into(), false);
+        b.away = Some(AwayMessage {
+            text: "brb".into(),
+            ..Default::default()
+        });
+        a.post(&second.id, "hello".into());
         let confirmed = |app: &App, peer: &Card, count| {
             app.chats.get(&peer.id).is_some_and(|c| {
                 c.lines.len() == count && c.lines.iter().all(|l| l.delivery == Delivery::Delivered)
@@ -1465,7 +1497,7 @@ mod tests {
             confirmed(a, &second, 2) && confirmed(b, &first, 2)
         });
         assert!(a.chats[&second.id].lines[1].note.auto);
-        b.post(&first.id, "manual control".into(), false);
+        b.post(&first.id, "manual control".into());
         wait(&mut a, &mut b, |a, b| {
             confirmed(a, &second, 3) && confirmed(b, &first, 3)
         });
@@ -1555,7 +1587,7 @@ mod tests {
     #[test]
     fn two_client_delivery_with_lost_ack() {
         let (_a, mut sender, _) = setup();
-        let (_b, mut away, _) = setup();
+        let (_b, mut away, other_buddy) = setup();
         let a = sender.me.clone().unwrap();
         let b = away.me.clone().unwrap();
         sender.prefs.add(b.clone(), "Friends", true).unwrap();
@@ -1564,9 +1596,18 @@ mod tests {
         sender.link = Some(link);
         let (link, mut returning) = Link::test_channel();
         away.link = Some(link);
-        away.away = Some("brb".into());
+        let first = AwayMessage {
+            text: "At dinner".into(),
+            style: Style {
+                color: 3,
+                font: 1,
+                bold: true,
+                italic: true,
+            },
+        };
+        away.away = Some(first.clone());
 
-        sender.post(&b.id, "hello".into(), false);
+        sender.post(&b.id, "hello".into());
         let original = sender.chats[&b.id].lines[0].note.clone();
         let Delivery::Sending(start) = sender.chats[&b.id].lines[0].delivery else {
             panic!("expected pending message")
@@ -1596,17 +1637,48 @@ mod tests {
         assert_eq!(sender.chats[&b.id].lines[0].delivery, Delivery::Delivered);
         assert_eq!(sender.chats[&b.id].lines.len(), 2);
         assert_eq!(away.chats[&a.id].lines.len(), 2);
-        assert!(sender.chats[&b.id].lines[1].note.auto);
+        let reply = &sender.chats[&b.id].lines[1].note;
+        assert!(reply.auto);
+        assert_eq!(reply.text, first.text);
+        assert_eq!(reply.style, first.style);
         assert!(returning.try_recv().is_err());
-        away.post(&a.id, "manual control".into(), false);
+        away.post(&a.id, "manual control".into());
         receive(&mut sender, &b, returning.try_recv().unwrap().1);
         receive(&mut away, &a, outgoing.try_recv().unwrap().1);
         assert_eq!(away.chats[&a.id].lines[2].delivery, Delivery::Delivered);
+        assert_eq!(sender.chats[&b.id].lines[2].note.style, away.prefs.style);
+
+        let revised = AwayMessage {
+            text: "Back after dessert".into(),
+            style: Style {
+                italic: true,
+                ..Default::default()
+            },
+        };
+        away.away = Some(revised.clone());
+        receive(&mut sender, &b, away.presence());
+        assert_eq!(sender.live[&b.id].away.as_ref(), Some(&revised));
+        away.receive(chat(&a, "same buddy", false));
+        assert!(matches!(returning.try_recv().unwrap().1, Body::Ack(_)));
+        assert!(returning.try_recv().is_err());
+        away.receive(chat(&other_buddy, "new buddy", false));
+        assert!(matches!(returning.try_recv().unwrap().1, Body::Ack(_)));
+        assert!(matches!(returning.try_recv().unwrap().1, Body::Chat(note)
+            if note.auto && note.text == revised.text && note.style == revised.style));
+
+        let original_reply = away.chats[&a.id].lines[1].note.clone();
+        let reply_id = original_reply.id.clone();
+        away.retry(&a.id, original_reply);
+        assert!(matches!(returning.try_recv().unwrap().1, Body::Chat(note)
+            if note.id == reply_id && note.text == first.text && note.style == first.style));
     }
     #[test]
     fn away_reply_once_and_retry_is_idempotent() {
         let (_d, mut a, peer) = setup();
-        a.away = Some("brb".into());
+        a.away = Some(AwayMessage {
+            text: "brb".into(),
+            ..Default::default()
+        });
         a.receive(chat(&peer, "1", false));
         a.receive(chat(&peer, "1", false));
         a.receive(chat(&peer, "2", false));
@@ -1617,7 +1689,10 @@ mod tests {
     #[test]
     fn auto_responses_do_not_loop() {
         let (_d, mut a, peer) = setup();
-        a.away = Some("brb".into());
+        a.away = Some(AwayMessage {
+            text: "brb".into(),
+            ..Default::default()
+        });
         a.receive(chat(&peer, "1", true));
         assert_eq!(a.chats[&peer.id].lines.len(), 1);
     }

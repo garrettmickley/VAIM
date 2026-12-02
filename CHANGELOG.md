@@ -1,6 +1,12 @@
 # VAIM changelog
 
-## 1.0.0-beta.4 (in development)
+## 1.0.0-beta.5 (in development)
+
+You can go away with a one-time message or save a favorite to use again. Saved away messages can be edited, renamed, or deleted. If you edit the one you’re using, your buddies see the update. Deleting its saved copy keeps your current message in effect until you change it or come back.
+
+Away messages have the same Sans and Mono fonts, colors, bold, and italics as IMs. Your formatting appears in automatic replies. Buddies using beta.5 or later also see it in **Get Info**.
+
+## 1.0.0-beta.4
 
 You can remove a buddy from **List Setup**, the **People** menu, or the buddy’s right-click menu. Choose **Remove Buddy…** and confirm their name. This clears your local conversation and draft with them. They stay unblocked, and you can add them again using their original invite.
 

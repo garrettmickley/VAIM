@@ -42,6 +42,7 @@ impl App {
     }
     pub(super) fn lock_session(&mut self) {
         self.profile_draft = None;
+        self.away_draft = None;
         self.locked = true;
         self.auth = Form::default();
         self.issue.clear();
@@ -314,10 +315,15 @@ mod tests {
             );
         }
         a.signed = true;
-        a.away = Some("at dinner".into());
+        a.away = Some(AwayMessage {
+            text: "at dinner".into(),
+            ..Default::default()
+        });
         a.vault = Some(Vault::create("initial password")?.0);
         a.save_profile()?;
+        a.begin_away_edit();
         a.lock_session();
+        assert!(a.away_draft.is_none());
         let card = a.prefs.buddies.values().next().unwrap().card.clone();
         a.receive(Packet {
             from: card.clone(),

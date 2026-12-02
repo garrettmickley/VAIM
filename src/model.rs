@@ -113,13 +113,50 @@ impl Card {
         Ok(())
     }
 }
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Style {
     pub color: usize,
     pub font: usize,
     pub bold: bool,
     pub italic: bool,
 }
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "StoredAwayMessage")]
+pub struct AwayMessage {
+    pub text: String,
+    pub style: Style,
+}
+
+impl AwayMessage {
+    pub fn into_auto_reply(self) -> Note {
+        Note {
+            id: token(),
+            text: self.text,
+            style: self.style,
+            auto: true,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StoredAwayMessage {
+    Plain(String),
+    Formatted { text: String, style: Style },
+}
+
+impl From<StoredAwayMessage> for AwayMessage {
+    fn from(stored: StoredAwayMessage) -> Self {
+        match stored {
+            StoredAwayMessage::Plain(text) => Self {
+                text,
+                style: Style::default(),
+            },
+            StoredAwayMessage::Formatted { text, style } => Self { text, style },
+        }
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Note {
     pub id: String,
@@ -141,6 +178,8 @@ pub enum Body {
     Ping,
     Presence {
         away: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        away_style: Option<Style>,
         profile: String,
         style: Style,
         icon: usize,
@@ -193,7 +232,7 @@ pub struct Settings {
     pub buddies: BTreeMap<String, Buddy>,
     pub blocked: BTreeSet<String>,
     pub requests: BTreeMap<String, Card>,
-    pub away: BTreeMap<String, String>,
+    pub away: BTreeMap<String, AwayMessage>,
     pub muted: bool,
     pub style: Style,
 }
@@ -223,34 +262,44 @@ mod tests {
     use super::*;
 
     #[test]
-    fn old_profiles_and_presence_keep_their_numeric_icon() {
+    fn old_profiles_and_peers_keep_their_away_text_and_numeric_icon() {
         let settings = Settings {
             icon: 2,
             show_icon: true,
             ..Settings::default()
         };
-        let legacy = serde_json::to_value(settings).unwrap();
+        let mut legacy = serde_json::to_value(settings).unwrap();
+        legacy["away"] = serde_json::json!({"Dinner": "Back at 8"});
         assert!(legacy.get("custom_icon").is_none());
         assert!(legacy.get("show_icon").is_none());
         let restored: Settings = serde_json::from_value(legacy).unwrap();
         assert_eq!(restored.icon, 2);
         assert!(restored.custom_icon.is_none());
         assert!(restored.show_icon);
+        assert_eq!(
+            restored.away["Dinner"],
+            AwayMessage {
+                text: "Back at 8".into(),
+                style: Style::default(),
+            }
+        );
         let fresh: Settings =
             serde_json::from_value(serde_json::to_value(Settings::default()).unwrap()).unwrap();
         assert!(!fresh.show_icon);
 
         let presence = serde_json::json!({ "Presence": {
-            "away": null, "profile": "hi", "style": Style::default(), "icon": 2
+            "away": "Back at 8", "profile": "hi", "style": Style::default(), "icon": 2
         }});
         assert!(matches!(
             serde_json::from_value::<Body>(presence).unwrap(),
             Body::Presence {
+                away: Some(text),
+                away_style: None,
                 icon: 2,
                 show_icon: true,
                 icon_hash: None,
                 ..
-            }
+            } if text == "Back at 8"
         ));
 
         #[derive(Deserialize)]
@@ -263,7 +312,11 @@ mod tests {
             },
         }
         let new_presence = Body::Presence {
-            away: None,
+            away: Some("Back at 8".into()),
+            away_style: Some(Style {
+                bold: true,
+                ..Default::default()
+            }),
             profile: "hello".into(),
             style: Style::default(),
             icon: 2,
@@ -276,7 +329,7 @@ mod tests {
             style,
             icon,
         } = serde_json::from_value(serde_json::to_value(new_presence).unwrap()).unwrap();
-        assert!(away.is_none());
+        assert_eq!(away.as_deref(), Some("Back at 8"));
         assert_eq!(profile, "hello");
         assert!(!style.bold);
         assert_eq!(icon, 2);
