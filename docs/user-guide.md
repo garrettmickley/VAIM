@@ -1,6 +1,6 @@
 # Getting started with VAIM
 
-This guide covers VAIM **1.0.0-beta.3**, the version currently in development. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
+This guide covers VAIM **1.0.0-beta.4**, the version currently in development. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
 
 ## Install VAIM on your Mac
 
@@ -79,6 +79,10 @@ Restore is available on a fresh installation with no local profile. Use the move
 ## Organize your Buddy List
 
 To move a friend into a group, click **List Setup**, select their name, then choose **Move to Group…**. Enter a group name and click **Move Buddy**. Switch back to **Online** to open conversations by double-clicking. The arrow beside a group folds or expands its list.
+
+To remove someone, select their name in **List Setup** and click **Remove Buddy…**. You can also use **People → Remove Buddy…** or right-click their name (Control-click on a Mac). Check the name in the confirmation window, then click **Remove Buddy**. This closes your IM with them and clears your local conversation and draft. Choosing **Cancel** keeps them. You can also remove a **Pending** buddy to stop VAIM from retrying your request. A request they already received may still appear on their computer.
+
+Removal changes only your Buddy List. If they still have you on theirs, you’ll appear offline, and their IMs won’t reach you. You can add them again using their existing invite. If they send you a new buddy request, VAIM will ask you to accept it.
 
 To block someone, right-click their name (Control-click on a Mac) and choose **Block Buddy**. This removes them from your list, clears your IM window with them, and stops VAIM from answering their messages or presence requests. You can also choose **Block** on an incoming buddy request. To reconnect later, open **My VAIM → Blocked Buddies…**, find the entry by its short ID, and click **Unblock**. You’ll need to add each other again through an invite.
 

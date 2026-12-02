@@ -105,7 +105,7 @@ fn accepted_buddies_get_presence_checks_while_canceled_invites_stay_quiet() {
     ));
     app.block(&blocked.id);
     assert!(matches!(outgoing.try_recv().unwrap().1, Body::Bye));
-    app.prefs.buddies.remove(&removed.id);
+    app.remove_buddy(&removed.id, &Context::default()).unwrap();
 
     for seconds in [15, 30, 45, 60, 75, 90, 105, 120] {
         app.update_buddy_timers(at(seconds - 1));

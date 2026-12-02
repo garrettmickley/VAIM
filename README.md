@@ -1,6 +1,6 @@
 # VAIM
 
-Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. The current development version is **1.0.0-beta.3**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
+Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. The current development version is **1.0.0-beta.4**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
 
 For help installing VAIM, adding your first buddy, and using the desktop app, start with the [VAIM user guide](docs/user-guide.md).
 
@@ -18,6 +18,8 @@ Choose a screen name, create a local password, and save the offline recovery key
 
 Both people need to be signed on for live IMs. Use **My VAIM → Edit Profile** to set a buddy icon and formatted profile, or **Away…** to save a named away message. Press Enter to send an IM and Shift+Enter for a new line.
 
+To remove a buddy or cancel a pending invite, select the name and choose **People → Remove Buddy…**. Confirming removes them from your list and clears your local conversation and draft. You can use their invite to reconnect later.
+
 ## What stays on the computer
 
 The profile stores your identity keys, buddies, pending requests, groups, saved away messages, and preferences. The password-protected build encrypts the local profile using Argon2id and XChaCha20-Poly1305. Store the recovery key separately from the profile. Choose **My VAIM → Back Up Profile…** to export an encrypted snapshot including the owner key for your Veilid address. On a fresh installation, choose **Restore Encrypted Backup…** before creating a profile. Use the password or recovery key from when you exported it. Share the invite produced by the app. Keep the profile directory private.
@@ -33,6 +35,8 @@ The original 48×48 GIFs are in [src/assets/buddy-icons](src/assets/buddy-icons/
 Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network. They exchange an invite, an IM and its receipt, then transfer a 7,167-byte animated buddy icon and compare the received bytes with the original. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network. Run `cargo test --locked restart_preserves_invite -- --ignored --nocapture` on the public network to check that a buddy can still reach a migrated profile using its original invite after an encrypted backup is restored into a fresh data directory.
 
 To check system locking on a desktop, sign on with a test profile, set an away message, and leave two IM windows open with drafts. Lock and unlock the computer. VAIM should ask for its own password and hide both windows. Have a buddy send an IM while VAIM is locked and confirm they receive the away reply. Unlock VAIM and check that the message and drafts are there. Sign off and back on to check that the conversations and drafts have cleared.
+
+To check removal, narrow the Buddy List window and open **Remove Buddy…** from **List Setup**. Cancel and check that the buddy’s open draft is still there. Repeat from **People**, then close the confirmation window. Finally, right-click the buddy, choose **Remove Buddy…**, select a different name in the Buddy List, and confirm. Only the named buddy and their IM should disappear. Sign off and back on, then add them again using their original invite.
 
 The desktop workflow builds a macOS app archive, a per-user Windows installer, and an Ubuntu 24.04 Debian package on native runners. For a local macOS release build, run `cargo build --release --locked` followed by `sh packaging/macos.sh`. Packages appear in `dist`. macOS packages use ad hoc signing. With a running Docker engine, `docker build -f packaging/Dockerfile.linux --output type=local,dest=dist .` builds the Ubuntu package for the engine’s architecture. `docker build -f packaging/Dockerfile.windows --output type=local,dest=dist .` produces `dist/VAIM-Windows-x64.zip` with the portable executable. The native Windows workflow produces the installer.
 

@@ -57,13 +57,14 @@ struct Chat {
     draft: String,
     lines: Vec<Line>,
 }
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 enum Dialog {
     Add,
     Away,
     Profile,
     Info,
     Group,
+    Remove(String),
     Blocked,
 }
 pub struct App {
@@ -568,12 +569,41 @@ impl App {
         self.send(id, Body::Bye);
         self.prefs.blocked.insert(id.into());
         self.prefs.buddies.remove(id);
-        self.invite_retries.retain(|(_, peer)| peer != id);
         self.prefs.requests.remove(id);
+        self.clear_buddy_session(id);
+        self.persist();
+    }
+    fn remove_buddy(&mut self, id: &str, ctx: &Context) -> anyhow::Result<()> {
+        let Some(buddy) = self.prefs.buddies.remove(id) else {
+            return Ok(());
+        };
+        let request = self.prefs.requests.remove(id);
+        if let Err(error) = self.save_profile() {
+            self.prefs.buddies.insert(id.into(), buddy);
+            if let Some(request) = request {
+                self.prefs.requests.insert(id.into(), request);
+            }
+            return Err(error);
+        }
+        if buddy.accepted && self.me.is_some() {
+            if let Some(link) = &self.link {
+                link.send(&buddy.card, Body::Bye);
+            }
+        }
+        self.clear_buddy_session(id);
+        ctx.data_mut(|data| data.remove::<text_edit::TextEditState>(buddy_icons::editor_id(id)));
+        Ok(())
+    }
+    fn clear_buddy_session(&mut self, id: &str) {
+        self.invite_retries.retain(|(_, peer)| peer != id);
         self.live.remove(id);
         self.icon_transfers.forget(id);
         self.chats.remove(id);
-        self.persist();
+        self.announced.remove(id);
+        self.replied.remove(id);
+        if self.selected == id {
+            self.selected.clear();
+        }
     }
     fn list(&mut self, ui: &mut Ui) {
         menu::bar(ui, |ui| {
@@ -631,6 +661,7 @@ impl App {
                     ("Add Buddy…", Dialog::Add),
                     ("Get Info", Dialog::Info),
                     ("Move to Group…", Dialog::Group),
+                    ("Remove Buddy…", Dialog::Remove(self.selected.clone())),
                 ] {
                     if ui
                         .add_enabled(
@@ -752,6 +783,10 @@ impl App {
                                     self.dialog = Some(Dialog::Group);
                                     ui.close_menu();
                                 }
+                                if ui.button("Remove Buddy…").clicked() {
+                                    self.dialog = Some(Dialog::Remove(id.clone()));
+                                    ui.close_menu();
+                                }
                                 if ui.button("Block Buddy").clicked() {
                                     self.block(&id);
                                     ui.close_menu();
@@ -762,7 +797,7 @@ impl App {
                 }
             });
         });
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let selected = self.prefs.buddies.get(&self.selected);
             if self.setup_list {
                 if ui.button("Add Buddy…").clicked() {
@@ -773,6 +808,12 @@ impl App {
                     .clicked()
                 {
                     self.dialog = Some(Dialog::Group);
+                }
+                if ui
+                    .add_enabled(selected.is_some(), Button::new("Remove Buddy…"))
+                    .clicked()
+                {
+                    self.dialog = Some(Dialog::Remove(self.selected.clone()));
                 }
             } else {
                 let accepted = selected.is_some_and(|b| b.accepted);
@@ -798,13 +839,16 @@ impl App {
         }
     }
     fn dialog(&mut self, ctx: &Context) {
-        let Some(dialog) = self.dialog else { return };
+        let Some(dialog) = self.dialog.clone() else {
+            return;
+        };
         let title = match dialog {
             Dialog::Add => "Add Buddy",
             Dialog::Away => "Away Message",
             Dialog::Profile => "Edit Profile",
             Dialog::Info => "Buddy Info",
             Dialog::Group => "Move to Group",
+            Dialog::Remove(_) => "Remove Buddy",
             Dialog::Blocked => "Blocked Buddies",
         };
         let mut viewport = ViewportBuilder::default().with_title(format!("VAIM — {title}"));
@@ -830,7 +874,7 @@ impl App {
                 CentralPanel::default().show(ctx, |ui| {
                     ui.heading(title);
                     ui.separator();
-                    match dialog {
+                    match &dialog {
                         Dialog::Add if self.demo => {
                             ui.label("Start VAIM without --demo to exchange real invites.");
                         }
@@ -873,6 +917,30 @@ impl App {
                         }
                         Dialog::Profile => self.edit_profile_ui(ui),
                         Dialog::Info => self.buddy_info_ui(ui),
+                        Dialog::Remove(id) => {
+                            let Some(buddy) = self.prefs.buddies.get(id) else {
+                                self.dialog = None;
+                                return;
+                            };
+                            ui.label(format!("Remove {} from your Buddy List?", buddy.card.name));
+                            ui.label("This clears your conversation and draft with them. You can add them again using their invite.");
+                            ui.horizontal(|ui| {
+                                if ui.button("Cancel").clicked() {
+                                    self.dialog = None;
+                                }
+                                if ui.button("Remove Buddy").clicked() {
+                                    match self.remove_buddy(id, ctx) {
+                                        Ok(()) => {
+                                            self.issue.clear();
+                                            self.dialog = None;
+                                        }
+                                        Err(error) => {
+                                            self.issue = format!("Could not remove buddy: {error}");
+                                        }
+                                    }
+                                }
+                            });
+                        }
                         Dialog::Group => {
                             ui.label("Group name");
                             ui.text_edit_singleline(&mut self.group);
@@ -984,7 +1052,7 @@ impl App {
                         .show(ctx, |ui| {
                             changed |= style_picker(ui, &mut self.prefs.style);
                             let response =
-                                buddy_icons::composer(ui, &mut chat.draft, icon.as_ref());
+                                buddy_icons::composer(ui, &id, &mut chat.draft, icon.as_ref());
                             if chat.lines.is_empty()
                                 && ctx.input(|i| i.viewport().focused.unwrap_or(false))
                                 && !ui.memory(|m| m.has_focus(response.id))
@@ -1292,6 +1360,67 @@ mod tests {
                 auto,
             }),
         }
+    }
+    #[test]
+    fn removing_a_buddy_persists_and_allows_a_fresh_request() {
+        let (_dir, mut app, buddy) = setup();
+        let other = Identity::default().card(buddy.record.clone(), "Other".into());
+        app.prefs.add(other.clone(), "School", true).unwrap();
+        app.receive(chat(&buddy, "first", false));
+        app.receive(chat(&other, "second", false));
+        app.selected = other.id.clone();
+        app.replied.insert(buddy.id.clone());
+        app.announced.insert(buddy.id.clone());
+        let (link, mut outgoing) = Link::test_channel();
+        app.link = Some(link);
+        app.remove_buddy(&buddy.id, &Context::default()).unwrap();
+        let (to, body, _) = outgoing.try_recv().unwrap();
+        assert_eq!(to.id, buddy.id);
+        assert!(matches!(body, Body::Bye));
+        assert!(!app.announced.contains(&buddy.id) && !app.replied.contains(&buddy.id));
+        assert_eq!(app.selected, other.id);
+        assert_eq!(app.chats[&other.id].lines.len(), 1);
+        let (_, saved) = Vault::unlock(&app.path, "test password", false).unwrap();
+        assert!(!saved.buddies.contains_key(&buddy.id));
+        assert!(!saved.blocked.contains(&buddy.id));
+        assert_eq!(saved.buddies[&other.id].group, "School");
+
+        app.receive(chat(&buddy, "late", false));
+        app.receive(Packet {
+            from: buddy.clone(),
+            body: Body::Accept,
+        });
+        assert!(!app.chats.contains_key(&buddy.id));
+        assert!(!app.prefs.buddies.contains_key(&buddy.id));
+        assert!(outgoing.try_recv().is_err());
+        app.receive(Packet {
+            from: buddy.clone(),
+            body: Body::Request,
+        });
+        assert!(app.prefs.requests.contains_key(&buddy.id));
+        app.prefs
+            .add(Card::parse(&buddy.invite()).unwrap(), "Friends", false)
+            .unwrap();
+    }
+
+    #[test]
+    fn failed_removal_keeps_the_buddy_and_open_draft() {
+        let (dir, mut app, buddy) = setup();
+        app.receive(chat(&buddy, "first", false));
+        app.chats.get_mut(&buddy.id).unwrap().draft = "still typing".into();
+        app.selected = buddy.id.clone();
+        app.path = dir.path().join("missing").join("profile.json");
+        let (link, mut outgoing) = Link::test_channel();
+        app.link = Some(link);
+
+        assert!(app.remove_buddy(&buddy.id, &Context::default()).is_err());
+        assert!(app.prefs.buddies.contains_key(&buddy.id));
+        assert_eq!(app.selected, buddy.id);
+        let chat = &app.chats[&buddy.id];
+        assert!(chat.open);
+        assert_eq!(chat.draft, "still typing");
+        assert_eq!(chat.lines.len(), 1);
+        assert!(outgoing.try_recv().is_err());
     }
     #[test]
     #[ignore = "requires public Veilid connectivity"]

@@ -309,7 +309,16 @@ fn export_icon(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
-pub(super) fn composer(ui: &mut Ui, draft: &mut String, icon: Option<&DisplayIcon>) -> Response {
+pub(super) fn editor_id(peer: &str) -> Id {
+    Id::new(("im-editor", peer))
+}
+
+pub(super) fn composer(
+    ui: &mut Ui,
+    peer: &str,
+    draft: &mut String,
+    icon: Option<&DisplayIcon>,
+) -> Response {
     ui.horizontal(|ui| {
         if let Some(icon) = icon {
             icon.show(ui, "Buddy icon");
@@ -321,6 +330,7 @@ pub(super) fn composer(ui: &mut Ui, draft: &mut String, icon: Option<&DisplayIco
             .show(ui, |ui| {
                 ui.add(
                     TextEdit::multiline(draft)
+                        .id(editor_id(peer))
                         .char_limit(3000)
                         .desired_width(ui.available_width())
                         .desired_rows(2)
