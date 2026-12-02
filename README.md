@@ -1,6 +1,6 @@
 # VAIM
 
-Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. The current beta is **1.0.0-beta.1**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
+Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. The current development version is **1.0.0-beta.2**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
 
 For help installing VAIM, adding your first buddy, and using the desktop app, start with the [VAIM user guide](docs/user-guide.md).
 
@@ -14,7 +14,9 @@ New profiles start without a buddy icon. Use **My VAIM → Edit Profile… → U
 
 Run `cargo run --locked` for the real client. On Ubuntu 24.04 the build requires the development packages listed in the desktop workflow. macOS requires Xcode Command Line Tools. Windows uses the MSVC Rust toolchain and Visual Studio C++ Build Tools.
 
-Choose a screen name, create a local password, and save the offline recovery key. Returning users enter their password to sign on. Once the status reads **Online**, open **Add Buddy → Copy My Invite** and give the invite to a friend through a channel you already use. They paste it into Add Buddy on their computer. Accept their request in your Buddy List. Both people need to be signed on for live IMs. Use **My VAIM → Edit Profile** to set a buddy icon and formatted profile, or **Away…** to save a named away message. Press Enter to send an IM and Shift+Enter for a new line.
+Choose a screen name, create a local password, and save the offline recovery key. Returning users enter their password to sign on. Once the status reads **Online**, open **Add Buddy → Copy My Invite** and give the invite to a friend through a channel you already use. When they paste it into Add Buddy, their app sends you a request. Your name shows as **Pending** on their list until you accept. If you’re offline, their app retries about once a minute while connected. If you’re Away, you can accept the request from your Buddy List as usual.
+
+Both people need to be signed on for live IMs. Use **My VAIM → Edit Profile** to set a buddy icon and formatted profile, or **Away…** to save a named away message. Press Enter to send an IM and Shift+Enter for a new line.
 
 ## What stays on the computer
 

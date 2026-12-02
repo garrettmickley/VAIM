@@ -1,6 +1,6 @@
 # Getting started with VAIM
 
-This guide covers VAIM **1.0.0-beta.1**, a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
+This guide covers VAIM **1.0.0-beta.2**, the version currently in development. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
 
 ## Install VAIM on your Mac
 
@@ -25,6 +25,8 @@ Only one of you needs to share an invite. Suppose you’re inviting Sam.
 1. **On your computer**, click **Add Buddy**, then **Copy My Invite**. Paste the whole invite into a private email or message to Sam. It begins with `vaim1.`. Your screen name alone won’t get Sam to your Buddy List.
 2. **On Sam’s computer**, Sam signs on, waits for **Online**, clicks **Add Buddy**, and pastes your invite into **Paste your friend's VAIM invite**. Sam can leave the group as **Buddies** or type a group name, then click **Add Buddy** in the dialog.
 3. **Back on your computer**, look near the top of your Buddy List for the message that Sam wants to add you. Click **Accept**. You’ll now appear on each other’s lists. On the **Online** tab, double-click Sam’s name to open an IM, type a message, and press **Enter** or click **Send**.
+
+If you’re offline when Sam clicks **Add Buddy**, you’ll show as **Pending** on Sam’s list. Sam’s app sends the request right away, retries about once a minute while connected, and tries again when Sam signs back on or reconnects. You both need to be online at the same time for the request to reach you. If your status is **Away**, the request appears in your Buddy List as usual and you can respond when you return.
 
 ![VAIM’s Buddy List in the offline demo. cassetteKid is online, paperSatellite is away, and pixelPilot is offline.](images/buddy-list.png)
 

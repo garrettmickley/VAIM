@@ -1,5 +1,7 @@
 mod auth;
 mod buddy_icons;
+#[cfg(test)]
+mod invite_retry_tests;
 use crate::model::Style;
 use crate::vault::Vault;
 use crate::{
@@ -12,10 +14,13 @@ use auth::{Form, Page};
 use buddy_icons::{IconTextures, ProfileDraft};
 use eframe::egui::*;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     path::PathBuf,
     time::{Duration, Instant},
 };
+
+const PRESENCE_INTERVAL: Duration = Duration::from_secs(15);
+const INVITE_RETRY_INTERVAL: Duration = Duration::from_secs(60);
 
 struct Live {
     seen: Instant,
@@ -88,7 +93,8 @@ pub struct App {
     away_title: String,
     away_text: String,
     issue: String,
-    last_ping: Instant,
+    next_ping: Instant,
+    invite_retries: VecDeque<(Instant, String)>,
     announced: BTreeSet<String>,
     closing: Option<Instant>,
     window_title: String,
@@ -125,7 +131,8 @@ impl App {
             away_title: String::new(),
             away_text: String::new(),
             issue: String::new(),
-            last_ping: Instant::now(),
+            next_ping: Instant::now() + PRESENCE_INTERVAL,
+            invite_retries: VecDeque::new(),
             announced: Default::default(),
             closing: None,
             window_title: String::new(),
@@ -221,6 +228,7 @@ impl App {
             l.stop();
         }
         self.me = None;
+        self.invite_retries.clear();
         self.live.clear();
         self.icon_transfers.clear();
         self.icon_textures.clear();
@@ -330,7 +338,7 @@ impl App {
                     self.me = Some(c);
                     self.status = "Online".into();
                     self.quiet_until = Instant::now() + Duration::from_secs(30);
-                    self.ping();
+                    self.reset_buddy_timers(Instant::now());
                 }
                 Event::Offline(s) => {
                     self.me = None;
@@ -353,24 +361,47 @@ impl App {
                 Event::Incoming(p) => self.receive(p),
             }
         }
-        if self.me.is_some() && self.last_ping.elapsed() > Duration::from_secs(15) {
-            self.ping();
-        }
+        self.update_buddy_timers(Instant::now());
         self.live
             .retain(|_, l| l.seen.elapsed() < Duration::from_secs(65));
         self.icon_transfers.retain(|id| self.live.contains_key(id));
     }
-    fn ping(&mut self) {
-        self.last_ping = Instant::now();
-        for (id, b) in &self.prefs.buddies {
-            self.send(
-                id,
-                if b.accepted {
-                    Body::Ping
-                } else {
-                    Body::Request
-                },
-            );
+    fn reset_buddy_timers(&mut self, now: Instant) {
+        self.next_ping = now;
+        self.invite_retries.clear();
+        for (id, buddy) in &self.prefs.buddies {
+            if !buddy.accepted {
+                self.invite_retries.push_back((now, id.clone()));
+            }
+        }
+    }
+    fn send_buddy_request(&mut self, id: String, now: Instant) {
+        self.send(&id, Body::Request);
+        self.invite_retries
+            .push_back((now + INVITE_RETRY_INTERVAL, id));
+    }
+    fn update_buddy_timers(&mut self, now: Instant) {
+        if self.me.is_none() {
+            return;
+        }
+        if now >= self.next_ping {
+            self.broadcast(Body::Ping);
+            self.next_ping = now + PRESENCE_INTERVAL;
+        }
+        // Every retry uses the same interval, so new deadlines belong at the back.
+        while let Some((due, _)) = self.invite_retries.front() {
+            if *due > now {
+                break;
+            }
+            let (_, id) = self.invite_retries.pop_front().unwrap();
+            if self
+                .prefs
+                .buddies
+                .get(&id)
+                .is_some_and(|buddy| !buddy.accepted)
+            {
+                self.send_buddy_request(id, now);
+            }
         }
     }
     fn receive(&mut self, p: Packet) {
@@ -537,6 +568,7 @@ impl App {
         self.send(id, Body::Bye);
         self.prefs.blocked.insert(id.into());
         self.prefs.buddies.remove(id);
+        self.invite_retries.retain(|(_, peer)| peer != id);
         self.prefs.requests.remove(id);
         self.live.remove(id);
         self.icon_transfers.forget(id);
@@ -827,7 +859,7 @@ impl App {
                                         match self.prefs.add(c, group_name(&self.group), false) {
                                             Ok(()) => {
                                                 self.persist();
-                                                self.send(&id, Body::Request);
+                                                self.send_buddy_request(id, Instant::now());
                                                 self.invite.clear();
                                                 self.dialog = None;
                                             }
@@ -1238,7 +1270,7 @@ mod tests {
         assert!(displays(&mut app, "Send"));
     }
 
-    fn setup() -> (tempfile::TempDir, App, Card) {
+    pub(super) fn setup() -> (tempfile::TempDir, App, Card) {
         let dir = tempfile::tempdir().unwrap();
         let mut a = App::new(dir.path().join("profile.json"), Settings::default());
         let record = format!("VLD0:{}", encode(&[7; 32]));
