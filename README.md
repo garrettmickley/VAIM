@@ -1,48 +1,54 @@
 # VAIM
 
-Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. This checkout builds **1.0.0-beta.6**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
+Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
 
-For help installing VAIM, adding your first buddy, and using the desktop app, start with the [VAIM user guide](docs/user-guide.md).
+![VAIM Buddy List showing which friends are online or away](docs/images/buddy-list.png)
 
-See the [changelog](CHANGELOG.md) for changes in each beta.
+If you want to come back and try VAIM with a friend, click **Star** at the top of this page.
+
+## Download VAIM
+
+[Download VAIM 1.0.0-beta.6](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames. For Ubuntu, choose the download ending in `-1.deb` to install the X11 keyboard library along with VAIM.
+
+## Try the offline demo
+
+Run `cargo run --locked -- --demo` for an offline Buddy List with three sample friends. Double-click cassetteKid to try an IM or use Get Info on paperSatellite to read an away message. The demo uses a temporary profile and simulated replies.
+
+## Version and updates
 
 The sign-on window shows the installed version. From a terminal, run `vaim --version` to check it without opening a profile.
 
 **My VAIM → About VAIM…** shows the installed version and links to the project, documentation, support, author, and license. The Buddy List also shows the number of Veilid peers your app can see while connecting and online.
 
-VAIM uses the gold envelope from the sign-on banner as VAIM’s desktop icon. Look for it in the macOS Dock, Windows taskbar, or Linux app launcher.
-
-## Download and update
-
-[Download VAIM 1.0.0-beta.6](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames. For Ubuntu, choose the download ending in `-1.deb` to install the X11 keyboard library along with VAIM.
-
 Beta.5 is the first release with in-app updates. If you have beta.5, use its update prompt to move to beta.6. For beta.4 or earlier, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
-
-An empty Buddy List lets you choose **Copy My Invite** as soon as you’re online. Use **Add Buddy** if your friend shared their invite. After you add them, the Buddy List shows whose acceptance you’re waiting for.
 
 For invite retries, delivery receipts, buddy removal, and saved away messages, see [what changed since beta.1](CHANGELOG.md). Maintainers can follow the [release and signing instructions](docs/updates.md).
 
-A bold screen name and an envelope identify buddies with unread IMs. Focusing a buddy’s conversation clears its envelope, even with sounds muted.
+## Using VAIM
 
-## Contributing
-
-VAIM was created by [Garrett Mickley](https://garrettmickley.com/) and is licensed under the [MIT License](LICENSE). Issues and pull requests are welcome. For a bug report, include your OS, VAIM version, and steps to reproduce. Run `cargo test --locked` before submitting code.
-
-## Try it
-
-Run `cargo run --locked -- --demo` for an offline Buddy List with three sample friends. Double-click cassetteKid to try an IM or use Get Info on paperSatellite to read an away message. The demo uses a temporary profile and simulated replies.
-
-New profiles start without a buddy icon. Use **My VAIM → Edit Profile… → Upload…** to choose your own 48×48 or 50×50 GIF or JPEG under 7,168 bytes. Click **Save Profile** to share it with accepted buddies. They can see it beside the IM composer and use **Get Info → Save Buddy Icon As…** to save the original file, including GIF animation. Uploads stay in your encrypted profile and backup. To clear a previous choice, click **Remove Icon** and save.
+For help installing VAIM, adding your first buddy, and using the desktop app, start with the [VAIM user guide](docs/user-guide.md).
 
 Run `cargo run --locked` for the real client. On Ubuntu 24.04 the build requires the development packages listed in the desktop workflow. macOS requires Xcode Command Line Tools. Windows uses the MSVC Rust toolchain and Visual Studio C++ Build Tools.
 
+VAIM uses the gold envelope from the sign-on banner as VAIM’s desktop icon. Look for it in the macOS Dock, Windows taskbar, or Linux app launcher.
+
 Choose a screen name, create a local password, and save the offline recovery key. Returning users enter their password to sign on. Once the status reads **Online**, open **Add Buddy → Copy My Invite** and give the invite to a friend through a channel you already use. When they paste it into Add Buddy, their app sends you a request. Your name shows as **Pending** on their list until you accept. If you’re offline, their app retries about once a minute while connected. If you’re Away, you can accept the request from your Buddy List as usual.
 
+An empty Buddy List lets you choose **Copy My Invite** as soon as you’re online. Use **Add Buddy** if your friend shared their invite. After you add them, the Buddy List shows whose acceptance you’re waiting for.
+
 Both people need to be signed on for live IMs. Press Enter to send an IM and Shift+Enter for a new line. Use **My VAIM → Edit Profile** to set a buddy icon and formatted profile. Open **Away…** to write a one-time message or save a named favorite. You can edit or delete saved messages and use the same font, color, bold, and italic controls as in an IM.
+
+A bold screen name and an envelope identify buddies with unread IMs. Focusing a buddy’s conversation clears its envelope, even with sounds muted.
+
+New profiles start without a buddy icon. Use **My VAIM → Edit Profile… → Upload…** to choose your own 48×48 or 50×50 GIF or JPEG under 7,168 bytes. Click **Save Profile** to share it with accepted buddies. They can see it beside the IM composer and use **Get Info → Save Buddy Icon As…** to save the original file, including GIF animation. Uploads stay in your encrypted profile and backup. To clear a previous choice, click **Remove Icon** and save.
 
 Use **List Setup** to create groups, move buddies, or delete a group. Deleting a group moves its members back to **Buddies**. To remove a buddy or cancel a pending invite, select the name and choose **People → Remove Buddy…**. Confirming removes them from your list and clears your local conversation and draft. You can use their invite to reconnect later.
 
 Choose **Block Buddy…** on a buddy or **Block** on an incoming request, then confirm the screen name. **My VAIM → Blocked Buddies…** lists new blocks by screen name and short ID. Choose **Unblock** to allow another invitation.
+
+## Contributing
+
+VAIM was created by [Garrett Mickley](https://garrettmickley.com/) and is licensed under the [MIT License](LICENSE). Issues and pull requests are welcome. For a bug report, include your OS, VAIM version, and steps to reproduce. Run `cargo test --locked` before submitting code.
 
 ## What stays on the computer
 
