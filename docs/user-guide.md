@@ -43,6 +43,12 @@ Beta.5 is the first version with the updater. Install it once from your download
 
 When an update is available, choose **Update and restart**. VAIM verifies the download before installing it. Restarting ends open chats and clears drafts, so choose **Later** if you want to finish a conversation first. Linux may ask you to approve the system package installation. Sign back in with your usual password after VAIM reopens.
 
+## About VAIM and the peer count (development build)
+
+Choose **My VAIM → About VAIM…** to see your installed version. **GitHub** opens the source repository, **Documentation** opens this guide, and **Support** opens GitHub Issues, where you can report a problem. The author credit links to Garrett Mickley’s website and the project’s MIT License.
+
+The status beside your screen name shows how many Veilid network peers your app can see. For example, **Connecting · 8 peers** means VAIM is still getting ready. Once it reads **Online · 8 peers**, you can exchange invites and IMs. The count can change even when everyone on your Buddy List is offline. Hover over it for a reminder of what it measures.
+
 ## Add your first buddy
 
 Only one of you needs to share an invite. Suppose you’re inviting Sam.

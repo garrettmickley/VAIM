@@ -1,3 +1,4 @@
+mod about;
 mod auth;
 mod away;
 mod updates;
@@ -69,6 +70,7 @@ enum Dialog {
     Group,
     Remove(String),
     Blocked,
+    About,
 }
 pub struct App {
     updates: updates::Updates,
@@ -87,6 +89,7 @@ pub struct App {
     link: Option<Link>,
     me: Option<Card>,
     status: String,
+    peer_count: Option<u64>,
     live: BTreeMap<String, Live>,
     chats: BTreeMap<String, Chat>,
     away: Option<AwayMessage>,
@@ -126,6 +129,7 @@ impl App {
             link: None,
             me: None,
             status: String::new(),
+            peer_count: None,
             live: Default::default(),
             chats: Default::default(),
             away: None,
@@ -240,6 +244,7 @@ impl App {
             l.stop();
         }
         self.me = None;
+        self.peer_count = None;
         self.invite_retries.clear();
         self.live.clear();
         self.icon_transfers.clear();
@@ -353,6 +358,7 @@ impl App {
                     self.quiet_until = Instant::now() + Duration::from_secs(30);
                     self.reset_buddy_timers(Instant::now());
                 }
+                Event::PeerCount(count) => self.peer_count = Some(count),
                 Event::Offline(s) => {
                     self.me = None;
                     self.live.clear();
@@ -687,6 +693,10 @@ impl App {
                     self.updates.check_now();
                     ui.close();
                 }
+                if ui.button("About VAIM…").clicked() {
+                    self.dialog = Some(Dialog::About);
+                    ui.close();
+                }
                 if ui.button("Sign Off").clicked() {
                     self.stop();
                     ui.close();
@@ -713,7 +723,7 @@ impl App {
             });
         });
         banner(ui, false);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.strong(&self.prefs.name);
             ui.label(if self.away.is_some() {
                 "• Away"
@@ -721,6 +731,11 @@ impl App {
                 "•"
             });
             ui.label(&self.status);
+            if let Some(count) = self.peer_count {
+                let noun = if count == 1 { "peer" } else { "peers" };
+                ui.label(format!("· {count} {noun}"))
+                    .on_hover_text("Veilid network peers your app can currently see.");
+            }
         });
         if let Some((id, card)) = self
             .prefs
@@ -887,6 +902,7 @@ impl App {
             Dialog::Group => "Move to Group",
             Dialog::Remove(_) => "Remove Buddy",
             Dialog::Blocked => "Blocked Buddies",
+            Dialog::About => "About VAIM",
         };
         let mut viewport = ViewportBuilder::default().with_title(format!("VAIM — {title}"));
         viewport = if dialog == Dialog::Profile {
@@ -995,6 +1011,10 @@ impl App {
                             }
                         }
                         Dialog::Away => self.away_editor_ui(ui),
+                        Dialog::About => {
+                            ScrollArea::vertical().show(ui, about::contents);
+                            return;
+                        }
                         Dialog::Blocked => {
                             for id in self.prefs.blocked.clone() {
                                 ui.horizontal(|ui| {

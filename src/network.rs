@@ -12,6 +12,7 @@ use veilid_core::*;
 pub enum Event {
     Online(Card, AddressOwner),
     Offline(String),
+    PeerCount(u64),
     Incoming(Packet),
     SendFailed(String, String, std::time::Instant),
     Stopped(String),
@@ -238,6 +239,7 @@ async fn serve(
     let mut route = None;
     let mut queues = HashMap::new();
     let mut workers = tokio::task::JoinSet::new();
+    let mut last_peer_count = None;
     let mut tick = tokio::time::interval(Duration::from_secs(5));
     loop {
         let action = tokio::select! {
@@ -249,16 +251,18 @@ async fn serve(
             Activity::Stop => break,
             Activity::Refresh => {
                 let attachment = api.get_state().await?.attachment;
+                let peer_count = u64::from(attachment.live_peer_count);
+                if last_peer_count != Some(peer_count) {
+                    last_peer_count = Some(peer_count);
+                    let _ = events.send(Event::PeerCount(peer_count));
+                }
                 if !attachment.public_internet_ready {
                     if let Some(r) = route.take() {
                         let _ = api.release_private_route(r);
                     }
                     me = None;
                     queues.clear();
-                    let _ = events.send(Event::Offline(format!(
-                        "Connecting · {} peers",
-                        attachment.live_peer_count
-                    )));
+                    let _ = events.send(Event::Offline("Connecting".into()));
                 } else if route.is_none() {
                     match publish(api, &rc, address.as_ref()).await {
                         Ok((r, owner)) => {

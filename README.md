@@ -8,6 +8,8 @@ See the [changelog](CHANGELOG.md) for changes in each beta.
 
 The sign-on window shows the installed version. From a terminal, run `vaim --version` to check it without opening a profile.
 
+In the development build, **My VAIM → About VAIM…** shows the installed version and links to the project, documentation, support, author, and license. The Buddy List also shows the number of Veilid peers your app can see while connecting and online.
+
 ## Download and update
 
 [Download VAIM 1.0.0-beta.5](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames.
@@ -18,7 +20,7 @@ For invite retries, delivery receipts, buddy removal, and saved away messages, s
 
 ## Contributing
 
-VAIM was created by Garrett Mickley and is licensed under the [MIT License](LICENSE). Issues and pull requests are welcome. For a bug report, include your OS, VAIM version, and steps to reproduce. Run `cargo test --locked` before submitting code.
+VAIM was created by [Garrett Mickley](https://garrettmickley.com/) and is licensed under the [MIT License](LICENSE). Issues and pull requests are welcome. For a bug report, include your OS, VAIM version, and steps to reproduce. Run `cargo test --locked` before submitting code.
 
 ## Try it
 

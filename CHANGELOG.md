@@ -1,5 +1,9 @@
 # VAIM changelog
 
+## Unreleased
+
+**My VAIM → About VAIM…** shows the installed version and links to GitHub, the user guide, support, Garrett Mickley’s website, and the MIT License. The Buddy List now keeps the Veilid peer count visible after sign-on, using the existing connection refresh.
+
 ## 1.0.0-beta.5 — December 10, 2026
 
 This is the first release with in-app updates. If you’re upgrading from beta.1 through beta.4, quit VAIM, install the package for your computer, and sign back in with your existing profile. The release includes Apple Silicon and Intel Mac ZIPs, a Windows x64 installer, Ubuntu 24.04 packages for AMD64 and ARM64, and a Fedora 44 x86-64 RPM. [Download beta.5](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5).
