@@ -10,7 +10,7 @@ The sign-on window shows the installed version. From a terminal, run `vaim --ver
 
 ## Download and update
 
-Current testers receive a one-time installer or ZIP via the usual beta link. After installing a build with the updater, VAIM checks for a release at startup and hourly while it is open. Choose **Update and restart** in the notification or **Later** to keep chatting. **My VAIM → Check for updates…** checks immediately. Your usual password reopens your profile after the restart. Open conversations end when VAIM quits.
+Download the package for your computer from [VAIM Releases](https://github.com/garrettmickley/VAIM/releases). Existing testers can also use their usual Drive link for this first updater-enabled copy. After installing a build with the updater, VAIM checks for a release at startup and hourly while it is open. Choose **Update and restart** in the notification or **Later** to keep chatting. **My VAIM → Check for updates…** checks immediately. Your usual password reopens your profile after the restart. Open conversations end when VAIM quits.
 
 Maintainers can [configure the update feed and publish a signed release](docs/updates.md).
 
@@ -60,7 +60,7 @@ For Fedora 44 on Intel or AMD 64-bit PCs, the desktop workflow builds an RPM and
 docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY --platform linux/amd64 -f packaging/Dockerfile.fedora --output type=local,dest=dist .
 ```
 
-On Fedora, open a terminal in the folder containing the downloaded RPM and run `sudo dnf install ./vaim-1.0.0~beta.5-1.fc44.x86_64.rpm` for beta.5. Then run `vaim --version` or open **VAIM** from the applications menu.
+On Fedora, open a terminal in the folder containing the GitHub download and run `sudo dnf install ./vaim-1.0.0.beta.5-1.fc44.x86_64.rpm` for beta.5. Then run `vaim --version` or open **VAIM** from the applications menu.
 
 For cross-platform acceptance, pair Mac with Windows, Windows with Linux, and Linux with Mac on separate networks. Exchange invites, move a buddy to a group, and send formatted IMs in both directions. Set a one-time away message with a distinctive color, check it in **Get Info**, and send two IMs to verify a single reply in that color. Try a saved message, edit it while away, and check the updated text on the other computer. Delete the saved copy and verify the message stays active until you click **I’m Back**. Sleep and reconnect one machine with a draft open, retry an unconfirmed IM, and check for duplicate transcript lines and repeated arrival sounds. Sign off and reopen both clients to check that buddies persist and transcripts clear. Test blocking from the buddy context menu. Have a former AIM user try these actions without a walkthrough, and have a first-time user try the invitation flow.
 

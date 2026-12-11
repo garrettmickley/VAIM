@@ -22,6 +22,8 @@ A release has a signed JSON file at a permanent HTTPS address and one installer 
    cargo build --release --locked
    ```
 
+The production channel currently signs on the release Mac. The repository stores the public verification key in `VAIM_UPDATE_PUBLIC_KEY`. To offer another release with this setup, follow **Publish each release manually** below. Use the exact public download URLs from the published release. GitHub changes the tilde in prerelease RPM filenames to a period.
+
 ## Automate GitHub announcements
 
 The announcement workflow lives in `.github/workflows/update-feed.yml` in the VAIM repository. Set the repository variable `VAIM_UPDATE_PUBLIC_KEY` to the public key embedded in the builds. Store the matching private PEM in the repository Actions secret `VAIM_RELEASE_KEY`. Keep access to the repository's release and workflow settings limited to maintainers.

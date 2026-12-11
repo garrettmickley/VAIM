@@ -7,7 +7,7 @@ on:
         required: true
     secrets:
       VAIM_RELEASE_KEY:
-        required: true
+        required: false
   release:
     types: [published]
   workflow_dispatch:
@@ -24,10 +24,21 @@ jobs:
   announce:
     runs-on: ubuntu-24.04
     steps:
+      - name: Check whether GitHub holds a release key
+        id: signing
+        env:
+          ENABLED: ${{ secrets.VAIM_RELEASE_KEY != '' }}
+        run: |
+          echo "enabled=$ENABLED" >> "$GITHUB_OUTPUT"
+          if [[ "$ENABLED" != true ]]; then
+            echo 'This release uses local signing. Publish latest.json after verifying the release assets.' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@v4
+        if: steps.signing.outputs.enabled == 'true'
         with:
           ref: main
       - name: Download published packages
+        if: steps.signing.outputs.enabled == 'true'
         env:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
           GH_TOKEN: ${{ github.token }}
@@ -37,6 +48,7 @@ jobs:
           test "$(gh release view "$TAG" --json isDraft -q .isDraft)" = false
           gh release download "$TAG" --dir "$RUNNER_TEMP/packages"
       - name: Sign packages and publish the notice
+        if: steps.signing.outputs.enabled == 'true'
         env:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
           RELEASE_KEY: ${{ secrets.VAIM_RELEASE_KEY }}
@@ -50,7 +62,8 @@ jobs:
           test -n "$EXPECTED_KEY"
           test "$(python3 packaging/update-feed.py --key "$key" --public-key)" = "$EXPECTED_KEY"
           version=${TAG#v}
-          rpm_version=${version/-/\~}
+          # GitHub replaces the RPM prerelease tilde with a period on upload.
+          rpm_version=${version/-/.}
           targets=(macos-aarch64 macos-x86_64 windows-x86_64 ubuntu-24.04-aarch64 ubuntu-24.04-x86_64 fedora-44-x86_64)
           files=(VAIM-macOS-arm64.zip VAIM-macOS-x86_64.zip VAIM-Windows-Setup.exe VAIM-linux-arm64.deb VAIM-linux-amd64.deb "vaim-${rpm_version}-1.fc44.x86_64.rpm")
           args=()
