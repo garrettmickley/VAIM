@@ -28,8 +28,8 @@ I chose Veilid because I wanted two friends to be able to find each other again 
 
 VAIM also signs each message with your Ed25519 key and encrypts the signed packet for your buddy. At the other end, Seanald’s app opens the packet and checks the signature against the identity from your invite. The check mark in your IM window comes from a separate acknowledgment his app sends back.
 
-## Coming soon
+## Download the beta
 
-I’m testing VAIM’s first beta now. If you’d like to give it a try, leave your email below and I’ll let you know when it’s ready to download.
+VAIM 1.0.0-beta.5 is available for macOS (Apple Silicon and Intel), Windows x64, Ubuntu 24.04 (AMD64 and ARM64), and Fedora 44 x86-64. Pick the package for your computer on the [beta.5 download page](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5).
 
-**Notify me when VAIM launches**
+If you’ve been testing an earlier beta, quit VAIM and install beta.5 once. Sign back in with your usual password. When the next release is ready for your computer, VAIM will offer to download it and restart. Choose **Later** if you’re still talking to someone.

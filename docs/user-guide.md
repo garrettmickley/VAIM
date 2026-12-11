@@ -1,12 +1,27 @@
 # Getting started with VAIM
 
-This guide covers VAIM **1.0.0-beta.5**, the version currently in development. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
+This guide covers VAIM **1.0.0-beta.5**, released December 10, 2026. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
+
+## Choose your download
+
+Get the package for your computer from the [beta.5 release](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5). If you received a tester Drive link, the beta.5 folder contains the same six files.
+
+| Computer | Filename |
+| --- | --- |
+| Mac with an Apple M-series chip | `VAIM-macOS-arm64.zip` |
+| Mac with an Intel processor | `VAIM-macOS-x86_64.zip` |
+| Windows x64 | `VAIM-Windows-Setup.exe` |
+| Ubuntu 24.04 on Intel or AMD x86-64 | `VAIM-linux-amd64.deb` |
+| Ubuntu 24.04 on ARM64 | `VAIM-linux-arm64.deb` |
+| Fedora 44 on Intel or AMD x86-64 | `vaim-1.0.0.beta.5-1.fc44.x86_64.rpm` |
+
+If you already use VAIM, finish your chats and quit before installing. Your Buddy List and settings stay in your profile. Reopen VAIM and sign on with your usual password.
 
 ## Install VAIM on your Mac
 
-1. Open the Apple menu and choose **About This Mac**. If you see **Chip** followed by an Apple chip name, use `VAIM-macOS-arm64.zip`. If you see **Processor** followed by an Intel name, use `VAIM-macOS-x86_64.zip`. Each friend should choose the ZIP for their own Mac.
-2. Double-click the ZIP in Finder, then drag **VAIM.app** into **Applications** and open it. The app includes the software it needs to connect to Veilid. You can skip installing Rust, Docker, or a separate Veilid service.
-3. Enter a screen name and choose a local password of at least 12 characters. Click **Continue**, save the recovery key in a private place such as your password manager, then confirm and click **Finish**. On later launches, enter your password and click **Sign On**. When you see **Online**, you can invite a friend.
+1. Open the Apple menu and choose **About This Mac**. If you see **Chip** followed by an Apple chip name, use `VAIM-macOS-arm64.zip`. If you see **Processor** followed by an Intel name, use `VAIM-macOS-x86_64.zip`.
+2. Double-click the ZIP in Finder, then drag **VAIM.app** into **Applications**, replacing your previous copy if prompted. If you use a non-admin account, put the app in the Applications folder inside your home folder so VAIM can install future updates. Open the app. The app includes the software it needs to connect to Veilid. You can skip installing Rust, Docker, or a separate Veilid service.
+3. If this is your first installation, enter a screen name and choose a local password of at least 12 characters. Click **Continue**, save the recovery key in a private place such as your password manager, then confirm and click **Finish**. On later launches, enter your password and click **Sign On**. When you see **Online**, you can invite a friend.
 
 If your alpha profile already has a password, sign on with it after upgrading. If you see **Protect Your Existing Profile**, choose a password and save the recovery key. Finishing setup encrypts your existing identity and Buddy List in place, so friends can keep using their original invites. Older backups made before the upgrade may still contain readable keys. A build that opens straight to the old screen-name-only sign-on predates this feature.
 
@@ -14,13 +29,19 @@ If macOS says it can’t verify the developer, first confirm you received the be
 
 ## Run VAIM on Windows
 
-On a Windows x64 PC, download and run `VAIM-Windows-Setup.exe` from your beta download link. If you already have a portable ZIP, right-click `VAIM-Windows-x64.zip` in File Explorer and choose **Extract All**. Open the extracted folder and double-click **vaim.exe**. Choose a screen name and local password, save your recovery key, and finish setup. Once your status reads **Online**, you can invite a friend.
+Run `VAIM-Windows-Setup.exe` and follow the installer. If you used the portable ZIP for an earlier beta, quit that copy and open the installed VAIM from the Start menu. Sign on with your usual password, or follow the setup prompts to create your first profile.
 
-## Install on Ubuntu or update an existing copy
+## Install on Ubuntu or Fedora
 
-Open your beta download link. On Ubuntu 24.04 run `dpkg --print-architecture` and download the matching .deb. From its download folder run `sudo apt install ./VAIM-linux-$(dpkg --print-architecture).deb`, then open VAIM from your applications menu.
+On Ubuntu 24.04, run `dpkg --print-architecture` to choose your download. Open a terminal in the download folder and run `sudo apt install ./VAIM-linux-amd64.deb` for amd64 or `sudo apt install ./VAIM-linux-arm64.deb` for arm64.
 
-If your current copy predates the updater, quit VAIM and install the first update-enabled package from your tester link. Open it and sign on with your usual password. From then on, VAIM checks when it opens and once an hour while it is running. When a release is ready for your computer, choose **Update and restart** in VAIM. Choose **Later** to finish a conversation first. You can check again under **My VAIM → Check for updates…**. Linux may ask you to approve the system package installation.
+On Fedora 44 x86-64, open a terminal in the download folder and run `sudo dnf install ./vaim-1.0.0.beta.5-1.fc44.x86_64.rpm`. On either distribution, run `vaim --version` to confirm the installation reports `VAIM 1.0.0-beta.5`, then open **VAIM** from the applications menu.
+
+## Check for updates
+
+Beta.5 is the first version with the updater. Install it once from your download link. After that, VAIM checks when you open it and once an hour while it’s running. Choose **My VAIM → Check for updates…** to check immediately. When you’re current, VAIM says “No newer release for this computer.”
+
+When an update is available, choose **Update and restart**. VAIM verifies the download before installing it. Restarting ends open chats and clears drafts, so choose **Later** if you want to finish a conversation first. Linux may ask you to approve the system package installation. Sign back in with your usual password after VAIM reopens.
 
 ## Add your first buddy
 

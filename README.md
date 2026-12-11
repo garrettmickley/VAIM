@@ -10,9 +10,11 @@ The sign-on window shows the installed version. From a terminal, run `vaim --ver
 
 ## Download and update
 
-Download the package for your computer from [VAIM Releases](https://github.com/garrettmickley/VAIM/releases). Existing testers can also use their usual Drive link for this first updater-enabled copy. After installing a build with the updater, VAIM checks for a release at startup and hourly while it is open. Choose **Update and restart** in the notification or **Later** to keep chatting. **My VAIM → Check for updates…** checks immediately. Your usual password reopens your profile after the restart. Open conversations end when VAIM quits.
+[Download VAIM 1.0.0-beta.5](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames.
 
-Maintainers can [configure the update feed and publish a signed release](docs/updates.md).
+Beta.5 is the first release with in-app updates. If you have an earlier beta, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
+
+For invite retries, delivery receipts, buddy removal, and saved away messages, see [what changed since beta.1](CHANGELOG.md). Maintainers can follow the [release and signing instructions](docs/updates.md).
 
 ## Contributing
 
@@ -50,9 +52,9 @@ To check system locking on a desktop, sign on with a test profile, set an away m
 
 To check removal, narrow the Buddy List window and open **Remove Buddy…** from **List Setup**. Cancel and check that the buddy’s open draft is still there. Repeat from **People**, then close the confirmation window. Finally, right-click the buddy, choose **Remove Buddy…**, select a different name in the Buddy List, and confirm. Only the named buddy and their IM should disappear. Sign off and back on, then add them again using their original invite.
 
-To publish a beta, commit the version and changelog on main, then push the matching tag (for this version, `git tag v1.0.0-beta.5` followed by `git push origin v1.0.0-beta.5`). After all platform jobs pass, the workflow uploads the packages to a GitHub prerelease.
+For a new version, commit the version and changelog, then push its matching tag. After the platform jobs pass, the workflow publishes the packages. The release Mac signs the feed once the public downloads have been verified.
 
-The desktop workflow builds a macOS app archive, a per-user Windows installer, and an Ubuntu 24.04 Debian package on native runners. For a local macOS release build, run `cargo build --release --locked` followed by `sh packaging/macos.sh`. Packages appear in `dist`. macOS packages use ad hoc signing. With a running Docker engine, `docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY -f packaging/Dockerfile.linux --output type=local,dest=dist .` builds the Ubuntu package for the engine’s architecture. `docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY -f packaging/Dockerfile.windows --output type=local,dest=dist .` produces `dist/VAIM-Windows-x64.zip` with the portable executable. The native Windows workflow produces the installer.
+The desktop workflow builds a macOS app archive, a per-user Windows installer, and an Ubuntu 24.04 Debian package on native runners. For a local macOS release build, set the public updater settings from the [release guide](docs/updates.md), then run `cargo build --release --locked` followed by `sh packaging/macos.sh`. Packages appear in `dist`. macOS packages use ad hoc signing. With a running Docker engine, `docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY -f packaging/Dockerfile.linux --output type=local,dest=dist .` builds the Ubuntu package for the engine’s architecture. `docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY -f packaging/Dockerfile.windows --output type=local,dest=dist .` produces `dist/VAIM-Windows-x64.zip` with the portable executable. The native Windows workflow produces the installer.
 
 For Fedora 44 on Intel or AMD 64-bit PCs, the desktop workflow builds an RPM and checks that it installs and reports its version in a fresh Fedora 44 container. To build the same RPM locally from the project root, run:
 

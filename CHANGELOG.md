@@ -1,8 +1,10 @@
 # VAIM changelog
 
-## 1.0.0-beta.5
+## 1.0.0-beta.5 — December 10, 2026
 
-VAIM checks for new releases at startup and while open. Choose **Update and restart** to download and install a verified package, or **Later** to keep chatting. You can also choose **My VAIM → Check for updates…**.
+This is the first release with in-app updates. If you’re upgrading from beta.1 through beta.4, quit VAIM, install the package for your computer, and sign back in with your existing profile. The release includes Apple Silicon and Intel Mac ZIPs, a Windows x64 installer, Ubuntu 24.04 packages for AMD64 and ARM64, and a Fedora 44 x86-64 RPM. [Download beta.5](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5).
+
+VAIM checks for new releases at startup and hourly while open. Choose **Update and restart** to download and install a verified package, or **Later** to keep chatting. You can also choose **My VAIM → Check for updates…**.
 
 You can go away with a one-time message or save a favorite to use again. Saved away messages can be edited, renamed, or deleted. If you edit the one you’re using, your buddies see the update. Deleting its saved copy keeps your current message in effect until you change it or come back.
 
