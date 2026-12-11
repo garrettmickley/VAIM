@@ -10,7 +10,24 @@ mod updates;
 mod vault;
 use anyhow::{Context, Result};
 use eframe::egui;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{Arc, LazyLock},
+};
+
+fn vaim_viewport() -> egui::ViewportBuilder {
+    static ICON: LazyLock<Arc<egui::IconData>> = LazyLock::new(|| {
+        Arc::new(
+            eframe::icon_data::from_png_bytes(include_bytes!("assets/app-icon/vaim.png"))
+                .expect("embedded VAIM app icon must be a valid PNG"),
+        )
+    });
+    egui::ViewportBuilder::default()
+        .with_icon(Arc::clone(&ICON))
+        .with_app_id("org.vaim")
+}
+
 fn main() -> Result<()> {
     if std::env::args()
         .skip(1)
@@ -47,7 +64,7 @@ fn main() -> Result<()> {
         app.preview();
     }
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: vaim_viewport()
             .with_inner_size([275., 450.])
             .with_min_inner_size([250., 345.]),
         ..Default::default()

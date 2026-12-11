@@ -10,7 +10,7 @@ ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/ca
 ARG VAIM_UPDATE_FEED
 ARG VAIM_UPDATE_PUBLIC_KEY
 WORKDIR /work
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
 RUN cargo build --release --locked -j 3
 COPY LICENSE packaging/org.vaim.desktop packaging/vaim.spec ./
@@ -19,7 +19,7 @@ RUN set -eu; \
     rpm_version=$(printf '%s' "$version" | sed 's/-/~/'); \
     install -d /work/rpmbuild/SOURCES; \
     install -m755 target/release/vaim /work/rpmbuild/SOURCES/; \
-    install -m644 LICENSE org.vaim.desktop /work/rpmbuild/SOURCES/; \
+    install -m644 LICENSE org.vaim.desktop src/assets/app-icon/vaim.svg /work/rpmbuild/SOURCES/; \
     rpmbuild -bb --define '_topdir /work/rpmbuild' --define "vaim_version $rpm_version" vaim.spec
 
 FROM fedora:44 AS verify

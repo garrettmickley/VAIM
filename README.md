@@ -10,6 +10,8 @@ The sign-on window shows the installed version. From a terminal, run `vaim --ver
 
 In the development build, **My VAIM → About VAIM…** shows the installed version and links to the project, documentation, support, author, and license. The Buddy List also shows the number of Veilid peers your app can see while connecting and online.
 
+The development version uses the gold envelope from the sign-on banner as VAIM’s desktop icon. Look for it in the macOS Dock, Windows taskbar, or Linux app launcher.
+
 ## Download and update
 
 [Download VAIM 1.0.0-beta.5](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames.

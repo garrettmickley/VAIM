@@ -3,5 +3,7 @@ Type=Application
 Name=VAIM
 Comment=Veilid Analog Instant Messenger
 Exec=vaim
+Icon=org.vaim
+StartupWMClass=org.vaim
 Terminal=false
 Categories=Network;InstantMessaging;

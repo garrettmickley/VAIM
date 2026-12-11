@@ -5237,6 +5237,7 @@ dependencies = [
  "directories",
  "ed25519-dalek 2.2.0",
  "eframe",
+ "find-msvc-tools",
  "fs2",
  "gif",
  "hex",

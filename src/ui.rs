@@ -917,7 +917,7 @@ impl App {
             Dialog::Blocked => "Blocked Buddies",
             Dialog::About => "About VAIM",
         };
-        let mut viewport = ViewportBuilder::default().with_title(format!("VAIM — {title}"));
+        let mut viewport = crate::vaim_viewport().with_title(format!("VAIM — {title}"));
         viewport = if dialog == Dialog::Profile {
             viewport
                 .with_inner_size([355., 315.])
@@ -1030,7 +1030,7 @@ impl App {
             let chat = self.chats.get_mut(&id).unwrap();
             ctx.show_viewport_immediate(
                 ViewportId::from_hash_of(("im", &id)),
-                ViewportBuilder::default()
+                crate::vaim_viewport()
                     .with_title(format!("{name} — Instant Message"))
                     .with_inner_size([475., 370.])
                     .with_min_inner_size([340., 285.]),

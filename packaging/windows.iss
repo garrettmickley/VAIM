@@ -10,6 +10,7 @@ DefaultDirName={localappdata}\Programs\VAIM
 PrivilegesRequired=lowest
 OutputDir=..\dist
 OutputBaseFilename=VAIM-Windows-Setup
+SetupIconFile=..\src\assets\app-icon\vaim.ico
 UninstallDisplayIcon={app}\vaim.exe
 [Files]
 Source: "..\target\release\vaim.exe"; DestDir: "{app}"

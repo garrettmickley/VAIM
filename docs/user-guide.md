@@ -17,6 +17,8 @@ Get the package for your computer from the [beta.5 release](https://github.com/g
 
 If you already use VAIM, finish your chats and quit before installing. Your Buddy List and settings stay in your profile. Reopen VAIM and sign on with your usual password.
 
+If you’re using the development version after beta.5, look for the gold envelope with blue motion lines on a navy background to reopen VAIM from the Dock, taskbar, or app launcher. The published beta.5 can still show a lowercase “e” in the Mac Dock.
+
 ## Install VAIM on your Mac
 
 1. Open the Apple menu and choose **About This Mac**. If you see **Chip** followed by an Apple chip name, use `VAIM-macOS-arm64.zip`. If you see **Processor** followed by an Intel name, use `VAIM-macOS-x86_64.zip`.

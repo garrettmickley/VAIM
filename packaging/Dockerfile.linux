@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 ARG VAIM_UPDATE_FEED
 ARG VAIM_UPDATE_PUBLIC_KEY
 WORKDIR /work
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
 COPY packaging/linux.sh packaging/org.vaim.desktop ./packaging/
 RUN cargo test --locked --release -j 3 && cargo build --release --locked -j 3 && sh packaging/linux.sh

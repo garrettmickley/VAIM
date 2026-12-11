@@ -17,4 +17,5 @@ Depends: curl, pkexec, libasound2t64, libdbus-1-3, libudev1, libgl1, libxkbcommo
 Description: Veilid Analog Instant Messenger desktop beta
 CONTROL
 install -m644 packaging/org.vaim.desktop "$root/usr/share/applications/"
+install -Dm644 src/assets/app-icon/vaim.svg "$root/usr/share/icons/hicolor/scalable/apps/org.vaim.svg"
 dpkg-deb --root-owner-group --build "$root" "dist/VAIM-linux-${arch}.deb"

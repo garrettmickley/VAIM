@@ -5,7 +5,7 @@ ENV CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
 ARG VAIM_UPDATE_FEED
 ARG VAIM_UPDATE_PUBLIC_KEY
 WORKDIR /work
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
 # The messenger only needs Veilid's rlib. Its standalone DLL exceeds the PE export limit.
 RUN cargo fetch --locked --target x86_64-pc-windows-gnu && \
