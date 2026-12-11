@@ -69,6 +69,11 @@ jobs:
           args=()
           for i in "${!targets[@]}"; do
             file=${files[i]}
+            if [[ "$file" == *.deb ]]; then
+              # A packaging revision has a new URL so earlier signed offers keep working.
+              revision=$(find "$RUNNER_TEMP/packages" -maxdepth 1 -regextype posix-extended -type f -regex ".*/${file%.deb}-[1-9][0-9]*[.]deb" -printf '%f\n' | sort -V | tail -n 1)
+              file=${revision:-$file}
+            fi
             path="$RUNNER_TEMP/packages/$file"
             if [[ -f "$path" ]]; then
               args+=(--package "${targets[i]}" "$path" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$file")

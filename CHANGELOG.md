@@ -16,6 +16,8 @@ An unread IM or automatic away reply marks the buddy’s name in bold with a sma
 
 VAIM asks you to confirm before blocking a buddy or dismissing a request with Block. Blocked Buddies shows the last known screen name beside the short ID for new blocks. Older blocks can still be identified and unblocked by ID.
 
+The revised Ubuntu packages install the X11 keyboard library VAIM needs on a fresh desktop. Their filenames end in `-1.deb`, and the app still reports `1.0.0-beta.6`.
+
 ## 1.0.0-beta.5 — December 10, 2026
 
 This is the first release with in-app updates. If you’re upgrading from beta.1 through beta.4, quit VAIM, install the package for your computer, and sign back in with your existing profile. The release includes Apple Silicon and Intel Mac ZIPs, a Windows x64 installer, Ubuntu 24.04 packages for AMD64 and ARM64, and a Fedora 44 x86-64 RPM. [Download beta.5](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5).

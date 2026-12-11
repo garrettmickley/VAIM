@@ -14,7 +14,7 @@ VAIM uses the gold envelope from the sign-on banner as VAIM’s desktop icon. Lo
 
 ## Download and update
 
-[Download VAIM 1.0.0-beta.6](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames.
+[Download VAIM 1.0.0-beta.6](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames. For Ubuntu, choose the download ending in `-1.deb` to install the X11 keyboard library along with VAIM.
 
 Beta.5 is the first release with in-app updates. If you have beta.5, use its update prompt to move to beta.6. For beta.4 or earlier, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
 

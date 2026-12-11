@@ -4,15 +4,15 @@ This guide covers VAIM **1.0.0-beta.6**. VAIM is a desktop instant messenger for
 
 ## Choose your download
 
-Get the package for your computer from the [beta.6 release](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6). If you received a tester Drive link, the beta.6 folder contains the same six files.
+Get the package for your computer from the [beta.6 release](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6). If you received a tester Drive link, the beta.6 folder contains the six current packages listed below.
 
 | Computer | Filename |
 | --- | --- |
 | Mac with an Apple M-series chip | `VAIM-macOS-arm64.zip` |
 | Mac with an Intel processor | `VAIM-macOS-x86_64.zip` |
 | Windows x64 | `VAIM-Windows-Setup.exe` |
-| Ubuntu 24.04 on Intel or AMD x86-64 | `VAIM-linux-amd64.deb` |
-| Ubuntu 24.04 on ARM64 | `VAIM-linux-arm64.deb` |
+| Ubuntu 24.04 on Intel or AMD x86-64 | `VAIM-linux-amd64-1.deb` |
+| Ubuntu 24.04 on ARM64 | `VAIM-linux-arm64-1.deb` |
 | Fedora 44 on Intel or AMD x86-64 | `vaim-1.0.0.beta.6-1.fc44.x86_64.rpm` |
 
 If you already have beta.5, you can install beta.6 from its update prompt. Finish your chats before restarting. If you’re installing a package yourself, quit VAIM first. Your Buddy List and settings stay in your profile. Reopen VAIM and sign on with your usual password.
@@ -35,7 +35,9 @@ Run `VAIM-Windows-Setup.exe` and follow the installer. If you used the portable 
 
 ## Install on Ubuntu or Fedora
 
-On Ubuntu 24.04, run `dpkg --print-architecture` to choose your download. Open a terminal in the download folder and run `sudo apt install ./VAIM-linux-amd64.deb` for amd64 or `sudo apt install ./VAIM-linux-arm64.deb` for arm64.
+On Ubuntu 24.04, run `dpkg --print-architecture` to choose your download. Open a terminal in the download folder and run `sudo apt install ./VAIM-linux-amd64-1.deb` for amd64 or `sudo apt install ./VAIM-linux-arm64-1.deb` for arm64.
+
+The Ubuntu downloads ending in `-1.deb` include the dependency VAIM needs to open on an X11 desktop. If an earlier VAIM installation closes before showing a window, install the revised package for your processor using the command above. Your profile stays in place.
 
 On Fedora 44 x86-64, open a terminal in the download folder and run `sudo dnf install ./vaim-1.0.0.beta.6-1.fc44.x86_64.rpm`. On either distribution, run `vaim --version` to confirm the installation reports `VAIM 1.0.0-beta.6`, then open **VAIM** from the applications menu.
 

@@ -26,13 +26,29 @@ jobs:
           codesign --verify --strict --deep "$extracted/VAIM.app"
           version=$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)
           test "$("$extracted/VAIM.app/Contents/MacOS/vaim" --version)" = "VAIM $version"
-      - if: runner.os == 'Linux'
+      - name: Install the Debian package and launch its X11 desktop
+        if: runner.os == 'Linux'
         run: |
           sh packaging/linux.sh
-          sudo apt-get install -y "./dist/VAIM-linux-$(dpkg --print-architecture).deb"
           version=$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)
-          test "$(/usr/bin/vaim --version)" = "VAIM $version"
+          docker run --rm -i -v "$PWD/dist:/packages:ro" -e VAIM_VERSION="$version" ubuntu:24.04 bash -seu <<'CONTAINER'
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y --no-install-recommends "/packages/VAIM-linux-$(dpkg --print-architecture).deb"
+          test "$(/usr/bin/vaim --version)" = "VAIM $VAIM_VERSION"
           test -f /usr/share/icons/hicolor/scalable/apps/org.vaim.svg
+          test "$(dpkg-query -W -f='${db:Status-Status}' libxkbcommon-x11-0)" = installed
+
+          # Xvfb supplies the display and Mesa supplies its software renderer.
+          apt-get install -y --no-install-recommends xvfb xauth xdotool libglx-mesa0 libgl1-mesa-dri
+          export XDG_RUNTIME_DIR=$(mktemp -d) LIBGL_ALWAYS_SOFTWARE=1
+          xvfb-run -a sh -eu <<'GUI'
+          /usr/bin/vaim --demo &
+          app=$!
+          trap 'kill "$app" 2>/dev/null || true' EXIT
+          timeout 30s xdotool search --sync --all --onlyvisible --pid "$app" --name 'Buddy List'
+          GUI
+          CONTAINER
       - if: runner.os == 'Windows'
         shell: pwsh
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows.iss'
