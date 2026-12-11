@@ -22,6 +22,8 @@ In the development build, an empty Buddy List lets you choose **Copy My Invite**
 
 For invite retries, delivery receipts, buddy removal, and saved away messages, see [what changed since beta.1](CHANGELOG.md). Maintainers can follow the [release and signing instructions](docs/updates.md).
 
+In the development build, a bold screen name and an envelope identify buddies with unread IMs. Focusing a buddy’s conversation clears its envelope, even with sounds muted.
+
 ## Contributing
 
 VAIM was created by [Garrett Mickley](https://garrettmickley.com/) and is licensed under the [MIT License](LICENSE). Issues and pull requests are welcome. For a bug report, include your OS, VAIM version, and steps to reproduce. Run `cargo test --locked` before submitting code.

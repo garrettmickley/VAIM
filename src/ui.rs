@@ -60,6 +60,7 @@ struct Line {
 #[derive(Default)]
 struct Chat {
     open: bool,
+    unread: bool,
     draft: String,
     lines: Vec<Line>,
 }
@@ -510,6 +511,7 @@ impl App {
                 let new = !chat.lines.iter().any(|l| !l.mine && l.note.id == n.id);
                 if new {
                     chat.open = true;
+                    chat.unread = true;
                     chat.lines.push(Line {
                         note: n.clone(),
                         mine: false,
@@ -815,11 +817,15 @@ impl App {
                                     } else {
                                         format!("Waiting for {name} to accept")
                                     };
-                                    let label = RichText::new(label).color(if live.is_some() {
+                                    let mut label = RichText::new(label).color(if live.is_some() {
                                         INK
                                     } else {
                                         Color32::DARK_GRAY
                                     });
+                                    if self.chats.get(&id).is_some_and(|chat| chat.unread) {
+                                        unread_envelope(ui);
+                                        label = label.family(bold_family(false));
+                                    }
                                     ui.add(Button::selectable(self.selected == id, label).wrap())
                                         .on_hover_text(status)
                                 })
@@ -1052,6 +1058,11 @@ impl App {
                     if ctx.input(|i| i.viewport().close_requested()) {
                         chat.open = false;
                         return;
+                    }
+                    if ctx.input(|i| {
+                        i.viewport().focused == Some(true) && i.viewport().minimized != Some(true)
+                    }) {
+                        chat.unread = false;
                     }
                     let controls = TopBottomPanel::bottom(Id::new(("im-controls", &id)))
                         .frame(Frame::central_panel(&ctx.style()))

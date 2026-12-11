@@ -8,6 +8,8 @@ VAIM uses the gold envelope from its sign-on banner for the desktop app and its 
 
 You can copy your first invite directly from an empty Buddy List. When you add someone, their row shows whose acceptance you’re waiting for.
 
+An unread IM or automatic away reply marks the buddy’s name in bold with a small envelope. Bringing that conversation into focus clears its envelope.
+
 ## 1.0.0-beta.5 — December 10, 2026
 
 This is the first release with in-app updates. If you’re upgrading from beta.1 through beta.4, quit VAIM, install the package for your computer, and sign back in with your existing profile. The release includes Apple Silicon and Intel Mac ZIPs, a Windows x64 installer, Ubuntu 24.04 packages for AMD64 and ARM64, and a Fedora 44 x86-64 RPM. [Download beta.5](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5).

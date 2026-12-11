@@ -160,11 +160,7 @@ pub fn tool_button(ui: &mut Ui, label: &str, enabled: bool) -> Response {
     };
     match label {
         "IM" => {
-            let box_ = Rect::from_center_size(c, vec2(19., 13.));
-            p.rect_filled(box_, 1., fill);
-            p.rect_stroke(box_, 1., outline, StrokeKind::Inside);
-            p.line_segment([box_.left_top(), c + vec2(0., 2.)], outline);
-            p.line_segment([c + vec2(0., 2.), box_.right_top()], outline);
+            envelope(p, Rect::from_center_size(c, vec2(19., 13.)), fill, outline);
         }
         "Get Info" => {
             p.circle_filled(c, 8., if enabled { NAVY } else { Color32::GRAY });
@@ -188,6 +184,26 @@ pub fn tool_button(ui: &mut Ui, label: &str, enabled: bool) -> Response {
         }
     }
     response
+}
+
+fn envelope(painter: &Painter, rect: Rect, fill: Color32, outline: Stroke) {
+    let fold = rect.center() + vec2(0., 2.);
+    painter.rect_filled(rect, 1., fill);
+    painter.rect_stroke(rect, 1., outline, StrokeKind::Inside);
+    painter.line_segment([rect.left_top(), fold], outline);
+    painter.line_segment([fold, rect.right_top()], outline);
+}
+
+pub fn unread_envelope(ui: &mut Ui) {
+    let (rect, response) = ui.allocate_exact_size(vec2(14., 10.), Sense::hover());
+    envelope(
+        ui.painter(),
+        rect,
+        Color32::from_rgb(255, 213, 91),
+        Stroke::new(1., NAVY),
+    );
+    response.widget_info(|| WidgetInfo::labeled(WidgetType::Label, ui.is_enabled(), "Unread IM"));
+    response.on_hover_text("Unread IM");
 }
 
 pub fn delivery_check(ui: &mut Ui) {

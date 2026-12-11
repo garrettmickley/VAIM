@@ -75,6 +75,8 @@ If you see **Unconfirmed · Retry**, VAIM hasn’t received a delivery confirmat
 
 Closing an IM window keeps its conversation and draft available until you sign off. Double-click the buddy again to pick up where you left off. **My VAIM → Sign Off** or quitting VAIM clears your local conversations and drafts. Your friend’s copy lasts for their own session.
 
+In the development build, a bold name and a small envelope in your Buddy List mean there’s an unread IM or automatic away reply. Bring Seanald’s IM window into focus to clear his envelope. Other buddies’ envelopes stay until you view their conversations. IMs received while VAIM is locked follow the same rule after you unlock it.
+
 ## Set an away message or edit your profile
 
 Click **Away…** at the bottom of the Buddy List and type a message, such as “Back around eight.” Use the toolbar to choose Sans or Mono, pick a color, or turn on bold and italics. For a one-time message, click **Go Away**. Buddies can read it in **Get Info**, and each buddy receives it as an automatic reply the first time they send you an IM during that away period. Click **I’m Back** when you return.
