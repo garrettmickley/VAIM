@@ -1,6 +1,7 @@
 mod about;
 mod auth;
 mod away;
+mod groups;
 mod updates;
 mod buddy_icons;
 #[cfg(test)]
@@ -15,6 +16,7 @@ use crate::{
 };
 use auth::{Form, Page};
 use away::AwayDraft;
+use groups::GroupForm;
 use buddy_icons::{IconTextures, ProfileDraft};
 use eframe::egui::*;
 use std::{
@@ -63,11 +65,10 @@ struct Chat {
 }
 #[derive(Clone, PartialEq)]
 enum Dialog {
-    Add,
     Away,
     Profile,
     Info,
-    Group,
+    Groups(GroupForm),
     Remove(String),
     Blocked,
     About,
@@ -99,7 +100,6 @@ pub struct App {
     selected: String,
     dialog: Option<Dialog>,
     invite: String,
-    group: String,
     issue: String,
     next_ping: Instant,
     invite_retries: VecDeque<(Instant, String)>,
@@ -139,7 +139,6 @@ impl App {
             selected: String::new(),
             dialog: None,
             invite: String::new(),
-            group: "Buddies".into(),
             issue: String::new(),
             next_ping: Instant::now() + PRESENCE_INTERVAL,
             invite_retries: VecDeque::new(),
@@ -261,7 +260,6 @@ impl App {
         self.dialog = None;
         self.issue.clear();
         self.invite.clear();
-        self.group = "Buddies".into();
         self.vault = None;
         self.auth = Form::default();
         self.locked = false;
@@ -703,23 +701,24 @@ impl App {
                 }
             });
             ui.menu_button("People", |ui| {
-                for (title, d) in [
-                    ("Add Buddy…", Dialog::Add),
-                    ("Get Info", Dialog::Info),
-                    ("Move to Group…", Dialog::Group),
-                    ("Remove Buddy…", Dialog::Remove(self.selected.clone())),
-                ] {
-                    if ui
-                        .add_enabled(
-                            d == Dialog::Add || self.prefs.buddies.contains_key(&self.selected),
-                            Button::new(title),
-                        )
-                        .clicked()
-                    {
-                        self.dialog = Some(d);
+                if ui.button("Add Buddy…").clicked() {
+                    self.open_group_form(GroupForm::add());
+                    ui.close();
+                }
+                ui.add_enabled_ui(self.prefs.buddies.contains_key(&self.selected), |ui| {
+                    if ui.button("Get Info").clicked() {
+                        self.dialog = Some(Dialog::Info);
                         ui.close();
                     }
-                }
+                    if ui.button("Move to Group…").clicked() {
+                        self.begin_move_buddy();
+                        ui.close();
+                    }
+                    if ui.button("Remove Buddy…").clicked() {
+                        self.dialog = Some(Dialog::Remove(self.selected.clone()));
+                        ui.close();
+                    }
+                });
             });
         });
         banner(ui, false);
@@ -746,7 +745,7 @@ impl App {
             ui.label(format!("{} wants to add you.", card.name));
             ui.horizontal(|ui| {
                 if ui.button("Accept").clicked() {
-                    let _ = self.prefs.add(card, "Buddies", true);
+                    let _ = self.prefs.add(card, DEFAULT_GROUP, true);
                     self.prefs.requests.remove(&id);
                     self.persist();
                     self.send(&id, Body::Accept);
@@ -758,7 +757,10 @@ impl App {
             });
         }
         let mut groups: BTreeMap<String, Vec<(String, String, bool)>> = BTreeMap::new();
-        groups.entry("Buddies".into()).or_default();
+        groups.entry(DEFAULT_GROUP.into()).or_default();
+        for name in &self.prefs.groups {
+            groups.entry(name.clone()).or_default();
+        }
         for (id, b) in &self.prefs.buddies {
             groups.entry(b.group.clone()).or_default().push((
                 id.clone(),
@@ -772,7 +774,8 @@ impl App {
         });
         paper().show(ui, |ui| {
             ui.set_min_width(ui.available_width());
-            let height = (ui.available_height() - 77.).max(80.);
+            let controls_height = if self.setup_list { 110. } else { 77. };
+            let height = (ui.available_height() - controls_height).max(80.);
             ScrollArea::vertical().max_height(height).show(ui, |ui| {
                 ui.set_min_height(height);
                 for (g, mut rows) in groups {
@@ -815,7 +818,7 @@ impl App {
                             {
                                 self.selected = id.clone();
                                 if self.setup_list {
-                                    self.dialog = Some(Dialog::Group);
+                                    self.begin_move_buddy();
                                 } else {
                                     self.open_chat();
                                 }
@@ -831,7 +834,7 @@ impl App {
                                     ui.close();
                                 }
                                 if ui.button("Move to Group…").clicked() {
-                                    self.dialog = Some(Dialog::Group);
+                                    self.begin_move_buddy();
                                     ui.close();
                                 }
                                 if ui.button("Remove Buddy…").clicked() {
@@ -849,16 +852,16 @@ impl App {
             });
         });
         ui.horizontal_wrapped(|ui| {
-            let selected = self.prefs.buddies.get(&self.selected);
+            let selected = self.prefs.buddies.get(&self.selected).map(|b| b.accepted);
             if self.setup_list {
                 if ui.button("Add Buddy…").clicked() {
-                    self.dialog = Some(Dialog::Add);
+                    self.open_group_form(GroupForm::add());
                 }
                 if ui
                     .add_enabled(selected.is_some(), Button::new("Move to Group…"))
                     .clicked()
                 {
-                    self.dialog = Some(Dialog::Group);
+                    self.begin_move_buddy();
                 }
                 if ui
                     .add_enabled(selected.is_some(), Button::new("Remove Buddy…"))
@@ -866,8 +869,19 @@ impl App {
                 {
                     self.dialog = Some(Dialog::Remove(self.selected.clone()));
                 }
+                if ui.button("Create Group…").clicked() {
+                    self.open_group_form(GroupForm::Create(String::new()));
+                }
+                if ui
+                    .add_enabled(!self.prefs.groups.is_empty(), Button::new("Delete Group…"))
+                    .clicked()
+                {
+                    if let Some(first) = self.prefs.groups.first() {
+                        self.open_group_form(GroupForm::Delete(first.clone()));
+                    }
+                }
             } else {
-                let accepted = selected.is_some_and(|b| b.accepted);
+                let accepted = selected == Some(true);
                 if tool_button(ui, "IM", accepted).clicked() {
                     self.open_chat();
                 }
@@ -875,7 +889,7 @@ impl App {
                     self.dialog = Some(Dialog::Info);
                 }
                 if tool_button(ui, "Add Buddy", true).clicked() {
-                    self.dialog = Some(Dialog::Add);
+                    self.open_group_form(GroupForm::add());
                 }
             }
         });
@@ -891,15 +905,14 @@ impl App {
         if self.dialog != Some(Dialog::Away) {
             self.away_draft = None;
         }
-        let Some(dialog) = self.dialog.clone() else {
+        let Some(mut dialog) = self.dialog.clone() else {
             return;
         };
         let title = match dialog {
-            Dialog::Add => "Add Buddy",
+            Dialog::Groups(ref form) => form.title(),
             Dialog::Away => "Away Message",
             Dialog::Profile => "Edit Profile",
             Dialog::Info => "Buddy Info",
-            Dialog::Group => "Move to Group",
             Dialog::Remove(_) => "Remove Buddy",
             Dialog::Blocked => "Blocked Buddies",
             Dialog::About => "About VAIM",
@@ -932,46 +945,15 @@ impl App {
                 CentralPanel::default().show(ctx, |ui| {
                     ui.heading(title);
                     ui.separator();
-                    match &dialog {
-                        Dialog::Add if self.demo => {
-                            ui.label("Start VAIM without --demo to exchange real invites.");
-                        }
-                        Dialog::Add => {
-                            if ui
-                                .add_enabled(self.me.is_some(), Button::new("Copy My Invite"))
-                                .clicked()
-                            {
-                                ctx.copy_text(self.me.as_ref().unwrap().invite());
-                                self.issue = "Your invite was copied.".into();
-                            }
-                            ui.label("Paste your friend's VAIM invite");
-                            ui.text_edit_multiline(&mut self.invite);
-                            ui.label("Group");
-                            ui.text_edit_singleline(&mut self.group);
-                            if ui.button("Add Buddy").clicked() {
-                                match Card::parse(&self.invite) {
-                                    Ok(c) if self.me.as_ref().is_some_and(|m| c.id == m.id) => {
-                                        self.issue = "That’s your own invite.".into()
-                                    }
-                                    Ok(c) if self.prefs.buddies.contains_key(&c.id) => {
-                                        self.issue = "Already on your Buddy List.".into()
-                                    }
-                                    Ok(c) if self.me.is_some() => {
-                                        let id = c.id.clone();
-                                        match self.prefs.add(c, group_name(&self.group), false) {
-                                            Ok(()) => {
-                                                self.persist();
-                                                self.send_buddy_request(id, Instant::now());
-                                                self.invite.clear();
-                                                self.dialog = None;
-                                            }
-                                            Err(e) => self.issue = e.to_string(),
-                                        }
-                                    }
-                                    Ok(_) => self.issue = "Wait until VAIM connects.".into(),
-                                    Err(e) => self.issue = e.to_string(),
+                    match &mut dialog {
+                        Dialog::Groups(form) => {
+                            ScrollArea::vertical().show(ui, |ui| {
+                                self.group_dialog_ui(ctx, ui, form);
+                                if !self.issue.is_empty() {
+                                    ui.label(&self.issue);
                                 }
-                            }
+                            });
+                            return;
                         }
                         Dialog::Profile => self.edit_profile_ui(ui),
                         Dialog::Info => self.buddy_info_ui(ui),
@@ -998,17 +980,6 @@ impl App {
                                     }
                                 }
                             });
-                        }
-                        Dialog::Group => {
-                            ui.label("Group name");
-                            ui.text_edit_singleline(&mut self.group);
-                            if ui.button("Move Buddy").clicked() {
-                                if let Some(b) = self.prefs.buddies.get_mut(&self.selected) {
-                                    b.group = group_name(&self.group).into();
-                                    self.persist();
-                                }
-                                self.dialog = None;
-                            }
                         }
                         Dialog::Away => self.away_editor_ui(ui),
                         Dialog::About => {
@@ -1181,13 +1152,6 @@ impl App {
             }
         }
         self.icon_textures.finish_pass();
-    }
-}
-fn group_name(g: &str) -> &str {
-    if g.trim().is_empty() {
-        "Buddies"
-    } else {
-        g.trim()
     }
 }
 fn styled(text: &str, s: &Style) -> RichText {

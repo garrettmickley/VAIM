@@ -211,6 +211,8 @@ pub struct Buddy {
     pub group: String,
     pub accepted: bool,
 }
+pub const DEFAULT_GROUP: &str = "Buddies";
+
 pub type AddressOwner = (veilid_core::RecordKey, veilid_core::KeyPair);
 
 #[derive(Default, Serialize, Deserialize)]
@@ -229,6 +231,8 @@ pub struct Settings {
     pub show_icon: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custom_icon: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub groups: BTreeSet<String>,
     pub buddies: BTreeMap<String, Buddy>,
     pub blocked: BTreeSet<String>,
     pub requests: BTreeMap<String, Card>,
@@ -241,15 +245,53 @@ impl Settings {
         self.custom_icon.as_deref().filter(|_| self.show_icon)
     }
 
+    pub fn from_profile_bytes(bytes: &[u8]) -> Result<Self> {
+        let mut profile: Self = serde_json::from_slice(bytes)?;
+        // Older profiles only recorded group names on individual buddies.
+        profile.groups.extend(
+            profile
+                .buddies
+                .values()
+                .filter(|b| b.group != DEFAULT_GROUP)
+                .map(|b| b.group.clone()),
+        );
+        profile.groups.remove(DEFAULT_GROUP);
+        Ok(profile)
+    }
+
+    pub fn create_group(&mut self, name: &str) -> Result<()> {
+        let name = name.trim();
+        ensure!(!name.is_empty(), "Enter a group name.");
+        ensure!(
+            name != DEFAULT_GROUP && self.groups.insert(name.to_owned()),
+            "That group already exists."
+        );
+        Ok(())
+    }
+
+    pub fn delete_group(&mut self, name: &str) -> Result<()> {
+        ensure!(name != DEFAULT_GROUP, "Buddies is your permanent group.");
+        ensure!(self.groups.remove(name), "That group no longer exists.");
+        for buddy in self.buddies.values_mut().filter(|b| b.group == name) {
+            buddy.group = DEFAULT_GROUP.into();
+        }
+        Ok(())
+    }
+
     pub fn add(&mut self, card: Card, group: &str, accepted: bool) -> Result<()> {
         if self.blocked.contains(&card.id) {
             bail!("Unblock this buddy first")
+        }
+        let group = group.trim();
+        ensure!(!group.is_empty(), "Enter a group name.");
+        if group != DEFAULT_GROUP {
+            self.groups.insert(group.to_owned());
         }
         self.buddies.insert(
             card.id.clone(),
             Buddy {
                 card,
-                group: group.trim().to_owned(),
+                group: group.to_owned(),
                 accepted,
             },
         );

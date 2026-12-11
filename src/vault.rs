@@ -102,7 +102,7 @@ pub fn inspect(path: &Path) -> Result<Existing> {
         Ok(Existing::Locked)
     } else {
         Ok(Existing::Legacy(
-            serde_json::from_slice(&raw).context("Unreadable existing profile")?,
+            Settings::from_profile_bytes(&raw).context("Unreadable existing profile")?,
         ))
     }
 }
@@ -143,7 +143,8 @@ impl Vault {
         ensure!(raw.len() == 32, "Invalid profile key");
         let mut key = Secret::default();
         key.copy_from_slice(&raw);
-        let settings = serde_json::from_slice(&env.profile.open(&key, &slots.profile_aad()?)?)?;
+        let settings =
+            Settings::from_profile_bytes(&env.profile.open(&key, &slots.profile_aad()?)?)?;
         Ok((Self { slots, key }, settings))
     }
     pub fn change(&self, old: &str, new: &str) -> Result<Self> {
@@ -245,6 +246,7 @@ mod tests {
         };
         let friend = Identity::default().card(record, "Backup buddy".into());
         profile.add(friend, "Bandmates", true)?;
+        profile.create_group("Empty group")?;
         let dinner = AwayMessage {
             text: "Back at 8".into(),
             style: Style {
@@ -281,6 +283,7 @@ mod tests {
         Vault::restore_backup(&source, &destination, &recovery, true)?;
         let restored = Vault::unlock(&destination, "my profile password", false)?.1;
         assert_eq!(restored.away["Dinner"], dinner);
+        assert!(restored.groups.contains("Empty group"));
         assert_eq!(
             serde_json::to_value(&restored)?,
             serde_json::to_value(&profile)?
@@ -305,12 +308,15 @@ mod tests {
             )),
             ..Default::default()
         };
+        let buddy = Identity::default().card(format!("VLD0:{public}"), "Seanald".into());
+        alpha.add(buddy.clone(), "Bandmates", false)?;
         for (id, expected) in ["Air Mail", "Starfield", "Side B", "Diamond Key"]
             .iter()
             .enumerate()
         {
             alpha.icon = id;
             let mut json = serde_json::to_value(&alpha)?;
+            json.as_object_mut().unwrap().remove("groups");
             json["away"] = serde_json::json!({"Dinner": "Back at 8"});
             assert!(json.get("custom_icon").is_none());
             assert!(json.get("show_icon").is_none());
@@ -318,7 +324,7 @@ mod tests {
             let plain = serde_json::to_vec(&json)?;
             fs::write(&legacy, &plain)?;
             assert!(
-                matches!(inspect(&legacy)?, Existing::Legacy(p) if p.icon == id && p.custom_icon.is_none())
+                matches!(inspect(&legacy)?, Existing::Legacy(p) if p.icon == id && p.custom_icon.is_none() && p.groups.contains("Bandmates"))
             );
             let backup = dir.path().join(format!("{id}.vaimbackup"));
             let destination = dir.path().join(format!("restored-{id}"));
@@ -330,6 +336,8 @@ mod tests {
             fs::write(&backup, serde_json::to_vec(&envelope)?)?;
             Vault::restore_backup(&backup, &destination, &key, true)?;
             let (_, prefs) = Vault::unlock(&destination, &key, true)?;
+            assert!(prefs.groups.contains("Bandmates"));
+            assert_eq!(prefs.buddies[&buddy.id].group, "Bandmates");
             assert!(prefs.custom_icon.is_none());
             assert!(prefs.show_icon);
             assert_eq!(crate::buddy_icons::bundled(prefs.icon).name, *expected);

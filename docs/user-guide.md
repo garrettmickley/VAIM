@@ -54,7 +54,7 @@ The status beside your screen name shows how many Veilid network peers your app 
 Only one of you needs to share an invite. Suppose you’re inviting Sam.
 
 1. **On your computer**, click **Add Buddy**, then **Copy My Invite**. Paste the whole invite into a private email or message to Sam. It begins with `vaim1.`. Your screen name alone won’t get Sam to your Buddy List.
-2. **On Sam’s computer**, Sam signs on, waits for **Online**, clicks **Add Buddy**, and pastes your invite into **Paste your friend's VAIM invite**. Sam can leave the group as **Buddies** or type a group name, then click **Add Buddy** in the dialog.
+2. **On Sam’s computer**, Sam signs on, waits for **Online**, clicks **Add Buddy**, and pastes your invite into **Paste your friend's VAIM invite**. Leave the group as **Buddies** for now and click **Add Buddy** in the dialog.
 3. **Back on your computer**, look near the top of your Buddy List for the message that Sam wants to add you. Click **Accept**. You’ll now appear on each other’s lists. On the **Online** tab, double-click Sam’s name to open an IM, type a message, and press **Enter** or click **Send**.
 
 If you’re offline when Sam clicks **Add Buddy**, you’ll show as **Pending** on Sam’s list. Sam’s app sends the request right away, retries about once a minute while connected, and tries again when Sam signs back on or reconnects. You both need to be online at the same time for the request to reach you. If your status is **Away**, the request appears in your Buddy List as usual and you can respond when you return.
@@ -115,7 +115,13 @@ Restore is available on a fresh installation with no local profile. Use the move
 
 ## Organize your Buddy List
 
-To move a friend into a group, click **List Setup**, select their name, then choose **Move to Group…**. Enter a group name and click **Move Buddy**. Switch back to **Online** to open conversations by double-clicking. The arrow beside a group folds or expands its list.
+In the development build, open **List Setup** and click **Create Group…**. Enter a name such as Bandmates and click **Create Group**. The group appears immediately and stays on your list when it’s empty.
+
+To move a buddy, select their name in **List Setup** and click **Move to Group…**. Choose a group, or choose **New Group…** and enter a name, then click **Move Buddy**. The same picker is available in **Add Buddy**. If you use the released beta.5, type the group name directly when adding or moving a buddy.
+
+To delete a custom group in the development build, open **List Setup → Delete Group…** and choose the group. VAIM shows how many buddies will move to **Buddies**. Click **Delete Group** to confirm or **Cancel** to keep the group. Open chats, drafts, and pending invites stay intact. **Buddies** is permanent.
+
+Switch back to **Online** to open conversations by double-clicking. The arrow beside a group folds or expands its list.
 
 To remove someone, select their name in **List Setup** and click **Remove Buddy…**. You can also use **People → Remove Buddy…** or right-click their name (Control-click on a Mac). Check the name in the confirmation window, then click **Remove Buddy**. This closes your IM with them and clears your local conversation and draft. Choosing **Cancel** keeps them. You can also remove a **Pending** buddy to stop VAIM from retrying your request. A request they already received may still appear on their computer.
 
