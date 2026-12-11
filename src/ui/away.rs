@@ -176,6 +176,17 @@ impl App {
 
     fn finish_away_edit(&mut self, action: Action, mut draft: AwayDraft) {
         match self.apply_away_action(action, &draft) {
+            Ok(()) if action == Action::Delete => {
+                let remaining = &self.prefs.away;
+                let next = draft
+                    .saved_name()
+                    .and_then(|name| remaining.range(name.to_owned()..).next())
+                    .or_else(|| remaining.last_key_value());
+                self.away_draft = Some(match next {
+                    Some((name, message)) => AwayDraft::from_message(Some(name), message),
+                    None => AwayDraft::new(&self.prefs.style),
+                });
+            }
             Ok(()) => {
                 self.away_draft = None;
                 self.dialog = None;
