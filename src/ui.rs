@@ -64,13 +64,26 @@ struct Chat {
     draft: String,
     lines: Vec<Line>,
 }
+#[derive(Clone, Copy, PartialEq)]
+enum BuddyAction {
+    Remove,
+    Block,
+}
+impl BuddyAction {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Remove => "Remove Buddy",
+            Self::Block => "Block Buddy",
+        }
+    }
+}
 #[derive(Clone, PartialEq)]
 enum Dialog {
     Away,
     Profile,
     Info,
     Groups(GroupForm),
-    Remove(String),
+    ConfirmBuddy(BuddyAction, String),
     Blocked,
     About,
 }
@@ -599,33 +612,61 @@ impl App {
             self.chats.entry(self.selected.clone()).or_default().open = true;
         }
     }
-    fn block(&mut self, id: &str) {
-        self.send(id, Body::Bye);
-        self.prefs.blocked.insert(id.into());
-        self.prefs.buddies.remove(id);
-        self.prefs.requests.remove(id);
-        self.clear_buddy_session(id);
-        self.persist();
+    fn confirm_buddy_action(&mut self, action: BuddyAction, id: String) {
+        self.issue.clear();
+        self.dialog = Some(Dialog::ConfirmBuddy(action, id));
     }
-    fn remove_buddy(&mut self, id: &str, ctx: &Context) -> anyhow::Result<()> {
-        let Some(buddy) = self.prefs.buddies.remove(id) else {
+    fn apply_buddy_action(
+        &mut self,
+        action: BuddyAction,
+        id: &str,
+        ctx: &Context,
+    ) -> anyhow::Result<()> {
+        let buddy = self.prefs.buddies.remove(id);
+        if action == BuddyAction::Remove && buddy.is_none() {
             return Ok(());
-        };
+        }
         let request = self.prefs.requests.remove(id);
+        if action == BuddyAction::Block {
+            let Some(card) = buddy.as_ref().map(|b| &b.card).or(request.as_ref()) else {
+                return Ok(());
+            };
+            self.prefs.blocked.insert(id.into());
+            self.prefs.blocked_names.insert(id.into(), card.name.clone());
+        }
         if let Err(error) = self.save_profile() {
-            self.prefs.buddies.insert(id.into(), buddy);
+            if action == BuddyAction::Block {
+                self.prefs.blocked.remove(id);
+                self.prefs.blocked_names.remove(id);
+            }
+            if let Some(buddy) = buddy {
+                self.prefs.buddies.insert(id.into(), buddy);
+            }
             if let Some(request) = request {
                 self.prefs.requests.insert(id.into(), request);
             }
             return Err(error);
         }
-        if buddy.accepted && self.me.is_some() {
-            if let Some(link) = &self.link {
+        if let (Some(link), Some(buddy)) = (&self.link, buddy) {
+            if self.me.is_some() && (buddy.accepted || action == BuddyAction::Block) {
                 link.send(&buddy.card, Body::Bye);
             }
         }
         self.clear_buddy_session(id);
         ctx.data_mut(|data| data.remove::<text_edit::TextEditState>(buddy_icons::editor_id(id)));
+        Ok(())
+    }
+    fn unblock(&mut self, id: &str) -> anyhow::Result<()> {
+        if self.prefs.blocked.remove(id) {
+            let name = self.prefs.blocked_names.remove(id);
+            if let Err(error) = self.save_profile() {
+                self.prefs.blocked.insert(id.into());
+                if let Some(name) = name {
+                    self.prefs.blocked_names.insert(id.into(), name);
+                }
+                return Err(error);
+            }
+        }
         Ok(())
     }
     fn clear_buddy_session(&mut self, id: &str) {
@@ -717,7 +758,7 @@ impl App {
                         ui.close();
                     }
                     if ui.button("Remove Buddy…").clicked() {
-                        self.dialog = Some(Dialog::Remove(self.selected.clone()));
+                        self.confirm_buddy_action(BuddyAction::Remove, self.selected.clone());
                         ui.close();
                     }
                 });
@@ -754,7 +795,7 @@ impl App {
                     self.send(&id, self.presence());
                 }
                 if ui.button("Block").clicked() {
-                    self.block(&id);
+                    self.confirm_buddy_action(BuddyAction::Block, id.clone());
                 }
             });
         }
@@ -858,11 +899,11 @@ impl App {
                                     ui.close();
                                 }
                                 if ui.button("Remove Buddy…").clicked() {
-                                    self.dialog = Some(Dialog::Remove(id.clone()));
+                                    self.confirm_buddy_action(BuddyAction::Remove, id.clone());
                                     ui.close();
                                 }
-                                if ui.button("Block Buddy").clicked() {
-                                    self.block(&id);
+                                if ui.button("Block Buddy…").clicked() {
+                                    self.confirm_buddy_action(BuddyAction::Block, id.clone());
                                     ui.close();
                                 }
                             });
@@ -887,7 +928,7 @@ impl App {
                     .add_enabled(selected.is_some(), Button::new("Remove Buddy…"))
                     .clicked()
                 {
-                    self.dialog = Some(Dialog::Remove(self.selected.clone()));
+                    self.confirm_buddy_action(BuddyAction::Remove, self.selected.clone());
                 }
                 if ui.button("Create Group…").clicked() {
                     self.open_group_form(GroupForm::Create(String::new()));
@@ -933,7 +974,7 @@ impl App {
             Dialog::Away => "Away Message",
             Dialog::Profile => "Edit Profile",
             Dialog::Info => "Buddy Info",
-            Dialog::Remove(_) => "Remove Buddy",
+            Dialog::ConfirmBuddy(action, _) => action.title(),
             Dialog::Blocked => "Blocked Buddies",
             Dialog::About => "About VAIM",
         };
@@ -977,25 +1018,40 @@ impl App {
                         }
                         Dialog::Profile => self.edit_profile_ui(ui),
                         Dialog::Info => self.buddy_info_ui(ui),
-                        Dialog::Remove(id) => {
-                            let Some(buddy) = self.prefs.buddies.get(id) else {
-                                self.dialog = None;
-                                return;
-                            };
-                            ui.label(format!("Remove {} from your Buddy List?", buddy.card.name));
-                            ui.label("This clears your conversation and draft with them. You can add them again using their invite.");
+                        Dialog::ConfirmBuddy(action, id) => {
+                            let buddy = self.prefs.buddies.get(id.as_str());
+                            let request = self.prefs.requests.get(id.as_str());
+                            match (*action, buddy, request) {
+                                (BuddyAction::Remove, Some(buddy), _) => {
+                                    ui.label(format!("Remove {} from your Buddy List?", buddy.card.name));
+                                    ui.label("This clears your conversation and draft with them. You can add them again using their invite.");
+                                }
+                                (BuddyAction::Block, Some(buddy), _) => {
+                                    ui.label(format!("Block {}?", buddy.card.name));
+                                    ui.label("This removes them from your Buddy List, clears your conversation and draft with them, and blocks future contact.");
+                                }
+                                (BuddyAction::Block, None, Some(card)) => {
+                                    ui.label(format!("Block {}?", card.name));
+                                    ui.label("This dismisses their buddy request and blocks future contact.");
+                                }
+                                _ => {
+                                    self.dialog = None;
+                                    return;
+                                }
+                            }
                             ui.horizontal(|ui| {
                                 if ui.button("Cancel").clicked() {
                                     self.dialog = None;
+                                    self.issue.clear();
                                 }
-                                if ui.button("Remove Buddy").clicked() {
-                                    match self.remove_buddy(id, ctx) {
+                                if ui.button(action.title()).clicked() {
+                                    match self.apply_buddy_action(*action, id, ctx) {
                                         Ok(()) => {
                                             self.issue.clear();
                                             self.dialog = None;
                                         }
                                         Err(error) => {
-                                            self.issue = format!("Could not remove buddy: {error}");
+                                            self.issue = format!("Could not save your Buddy List: {error}");
                                         }
                                     }
                                 }
@@ -1007,15 +1063,26 @@ impl App {
                             return;
                         }
                         Dialog::Blocked => {
-                            for id in self.prefs.blocked.clone() {
-                                ui.horizontal(|ui| {
-                                    ui.monospace(&id[..8]);
-                                    if ui.button("Unblock").clicked() {
-                                        self.prefs.blocked.remove(&id);
-                                        self.persist();
-                                    }
-                                });
-                            }
+                            ScrollArea::vertical().show(ui, |ui| {
+                                for id in self.prefs.blocked.clone() {
+                                    ui.push_id(&id, |ui| {
+                                        ui.horizontal_wrapped(|ui| {
+                                            if let Some(name) = self.prefs.blocked_names.get(&id) {
+                                                ui.label(name);
+                                            }
+                                            ui.monospace(id.get(..8).unwrap_or(&id));
+                                            if ui.button("Unblock").clicked() {
+                                                match self.unblock(&id) {
+                                                    Ok(()) => self.issue.clear(),
+                                                    Err(error) => {
+                                                        self.issue = format!("Could not unblock buddy: {error}");
+                                                    }
+                                                }
+                                            }
+                                        });
+                                    });
+                                }
+                            });
                             if self.prefs.blocked.is_empty() {
                                 ui.label("No blocked buddies.");
                             }
@@ -1424,7 +1491,8 @@ mod tests {
         app.announced.insert(buddy.id.clone());
         let (link, mut outgoing) = Link::test_channel();
         app.link = Some(link);
-        app.remove_buddy(&buddy.id, &Context::default()).unwrap();
+        app.apply_buddy_action(BuddyAction::Remove, &buddy.id, &Context::default())
+            .unwrap();
         let (to, body, _) = outgoing.try_recv().unwrap();
         assert_eq!(to.id, buddy.id);
         assert!(matches!(body, Body::Bye));
@@ -1464,7 +1532,9 @@ mod tests {
         let (link, mut outgoing) = Link::test_channel();
         app.link = Some(link);
 
-        assert!(app.remove_buddy(&buddy.id, &Context::default()).is_err());
+        assert!(app
+            .apply_buddy_action(BuddyAction::Remove, &buddy.id, &Context::default())
+            .is_err());
         assert!(app.prefs.buddies.contains_key(&buddy.id));
         assert_eq!(app.selected, buddy.id);
         let chat = &app.chats[&buddy.id];
@@ -1598,7 +1668,8 @@ mod tests {
         let request = Body::IconRequest(icon_transfer::fingerprint(tape));
         deliver(&mut bob, &a, request.clone());
         assert!(b_to_a.try_recv().is_err());
-        bob.block(&a.id);
+        bob.apply_buddy_action(BuddyAction::Block, &a.id, &Context::default())
+            .unwrap();
         assert!(matches!(b_to_a.try_recv().unwrap().1, Body::Bye));
         deliver(&mut bob, &a, request);
         deliver(&mut bob, &a, alice.presence());
@@ -1724,7 +1795,8 @@ mod tests {
         a.prefs.buddies.get_mut(&peer.id).unwrap().accepted = false;
         a.receive(chat(&peer, "1", false));
         assert!(a.chats.is_empty());
-        a.block(&peer.id);
+        a.apply_buddy_action(BuddyAction::Block, &peer.id, &Context::default())
+            .unwrap();
         a.receive(Packet {
             from: peer.clone(),
             body: Body::Request,

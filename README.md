@@ -42,6 +42,8 @@ Both people need to be signed on for live IMs. Press Enter to send an IM and Shi
 
 To remove a buddy or cancel a pending invite, select the name and choose **People → Remove Buddy…**. Confirming removes them from your list and clears your local conversation and draft. You can use their invite to reconnect later.
 
+In the development build, choose **Block Buddy…** on a buddy or **Block** on an incoming request, then confirm the screen name. **My VAIM → Blocked Buddies…** lists new blocks by screen name and short ID. Choose **Unblock** to allow another invitation.
+
 ## What stays on the computer
 
 The profile stores your identity keys, buddies, pending requests, groups, saved away messages, and preferences. The password-protected build encrypts the local profile using Argon2id and XChaCha20-Poly1305. Store the recovery key separately from the profile. Choose **My VAIM → Back Up Profile…** to export an encrypted snapshot including the owner key for your Veilid address. On a fresh installation, choose **Restore Encrypted Backup…** before creating a profile. Use the password or recovery key from when you exported it. Share the invite produced by the app. Keep the profile directory private.

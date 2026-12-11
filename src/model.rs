@@ -235,6 +235,8 @@ pub struct Settings {
     pub groups: BTreeSet<String>,
     pub buddies: BTreeMap<String, Buddy>,
     pub blocked: BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub blocked_names: BTreeMap<String, String>,
     pub requests: BTreeMap<String, Card>,
     pub away: BTreeMap<String, AwayMessage>,
     pub muted: bool,

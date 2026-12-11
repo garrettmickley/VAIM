@@ -103,9 +103,11 @@ fn accepted_buddies_get_presence_checks_while_canceled_invites_stay_quiet() {
         outgoing.try_recv().unwrap().1,
         Body::Presence { .. }
     ));
-    app.block(&blocked.id);
+    app.apply_buddy_action(BuddyAction::Block, &blocked.id, &Context::default())
+        .unwrap();
     assert!(matches!(outgoing.try_recv().unwrap().1, Body::Bye));
-    app.remove_buddy(&removed.id, &Context::default()).unwrap();
+    app.apply_buddy_action(BuddyAction::Remove, &removed.id, &Context::default())
+        .unwrap();
 
     for seconds in [15, 30, 45, 60, 75, 90, 105, 120] {
         app.update_buddy_timers(at(seconds - 1));

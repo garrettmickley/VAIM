@@ -131,7 +131,11 @@ To remove someone, select their name in **List Setup** and click **Remove Buddy�
 
 Removal changes only your Buddy List. If they still have you on theirs, you’ll appear offline, and their IMs won’t reach you. You can add them again using their existing invite. If they send you a new buddy request, VAIM will ask you to accept it.
 
-To block someone, right-click their name (Control-click on a Mac) and choose **Block Buddy**. This removes them from your list, clears your IM window with them, and stops VAIM from answering their messages or presence requests. You can also choose **Block** on an incoming buddy request. To reconnect later, open **My VAIM → Blocked Buddies…**, find the entry by its short ID, and click **Unblock**. You’ll need to add each other again through an invite.
+To block someone in beta.5, right-click their name (Control-click on a Mac) and choose **Block Buddy**. This removes them from your list, clears your IM window and draft with them, and stops VAIM from answering their messages or presence requests. You can also choose **Block** on an incoming buddy request.
+
+In the development build, **Block Buddy…** opens a confirmation showing the screen name and what will be cleared. Check the name and choose **Block Buddy** to confirm. Choosing **Block** on an incoming request also asks for confirmation before VAIM dismisses it and blocks future contact. Choose **Cancel** to keep the buddy or request.
+
+To reconnect later, open **My VAIM → Blocked Buddies…** and click **Unblock** beside the entry. New blocks in the development build show the last known screen name and short ID. Older blocks show the short ID alone. After unblocking, you can add each other again through an invite.
 
 ## When something doesn’t work
 
