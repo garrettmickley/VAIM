@@ -778,6 +778,17 @@ impl App {
             let height = (ui.available_height() - controls_height).max(80.);
             ScrollArea::vertical().max_height(height).show(ui, |ui| {
                 ui.set_min_height(height);
+                if !self.setup_list
+                    && !self.demo
+                    && self.prefs.buddies.is_empty()
+                    && self.prefs.requests.is_empty()
+                {
+                    ui.label("Send your invite to a friend, or choose Add Buddy to paste theirs.");
+                    self.copy_invite_button(ui);
+                    if self.me.is_none() {
+                        ui.small("You can copy your invite once VAIM is online.");
+                    }
+                }
                 for (g, mut rows) in groups {
                     rows.sort_by_key(|r| r.1.to_lowercase());
                     let online = rows.iter().filter(|r| self.live.contains_key(&r.0)).count();
@@ -799,15 +810,18 @@ impl App {
                             let r = ui
                                 .horizontal(|ui| {
                                     buddy_mark(ui, status);
-                                    ui.selectable_label(
-                                        self.selected == id,
-                                        RichText::new(name).color(if live.is_some() {
-                                            INK
-                                        } else {
-                                            Color32::DARK_GRAY
-                                        }),
-                                    )
-                                    .on_hover_text(status)
+                                    let label = if accepted {
+                                        name
+                                    } else {
+                                        format!("Waiting for {name} to accept")
+                                    };
+                                    let label = RichText::new(label).color(if live.is_some() {
+                                        INK
+                                    } else {
+                                        Color32::DARK_GRAY
+                                    });
+                                    ui.add(Button::selectable(self.selected == id, label).wrap())
+                                        .on_hover_text(status)
                                 })
                                 .inner;
                             if r.clicked() || r.gained_focus() {
@@ -948,7 +962,7 @@ impl App {
                     match &mut dialog {
                         Dialog::Groups(form) => {
                             ScrollArea::vertical().show(ui, |ui| {
-                                self.group_dialog_ui(ctx, ui, form);
+                                self.group_dialog_ui(ui, form);
                                 if !self.issue.is_empty() {
                                     ui.label(&self.issue);
                                 }

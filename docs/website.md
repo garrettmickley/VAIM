@@ -10,7 +10,7 @@ I wanted that experience back, and I wanted it to work without a company running
 
 The first time you sign on, you choose a screen name and a local password. VAIM creates your identity on your computer and encrypts your saved profile, including your Buddy List. Your password unlocks that profile on your device. There’s no central account or email signup. You also get an offline recovery key to keep somewhere private in case you forget your password.
 
-Say you want to add your friend Seanald. You click **Add Buddy**, copy your invite, and send it to Seanald through a channel you already use. Seanald pastes it into VAIM, and you get a buddy request to accept. You only need to make that introduction once. The next time you’re both signed on, you can see each other in your buddy lists and start chatting.
+Say you want to add your friend Seanald. You click **Add Buddy**, copy your invite, and send it to Seanald through a channel you already use. In the development build, you can also copy your invite right from your empty Buddy List once you’re online. Seanald pastes it into VAIM, and you get a buddy request to accept. You only need to make that introduction once. The next time you’re both signed on, you can see each other in your buddy lists and start chatting.
 
 When you send Seanald a message, VAIM encrypts it so Seanald’s app can open it. Other computers on the Veilid network help carry it there without needing to read it. There’s no central VAIM server collecting everyone’s messages. You’ll see **Sending…** while VAIM waits for a receipt. If delivery stays unconfirmed, you can click **Retry** beside the message. When a check mark appears beside your IM, you know it reached Seanald’s app.
 

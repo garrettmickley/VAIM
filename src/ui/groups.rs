@@ -98,7 +98,25 @@ impl App {
         }
     }
 
-    pub(super) fn group_dialog_ui(&mut self, ctx: &Context, ui: &mut Ui, form: &mut GroupForm) {
+    pub(super) fn copy_invite_button(&self, ui: &mut Ui) {
+        let button = ui.add_enabled(self.me.is_some(), Button::new("Copy My Invite"));
+        let feedback = button.id.with("copied");
+        let now = ui.input(|input| input.time);
+        if button.clicked() {
+            if let Some(card) = &self.me {
+                ui.ctx().copy_text(card.invite());
+                ui.data_mut(|data| data.insert_temp(feedback, now));
+            }
+        }
+        if self.me.is_some()
+            && ui.data(|data| data.get_temp::<f64>(feedback))
+                .is_some_and(|time| now - time < 3.)
+        {
+            ui.small("Invite copied");
+        }
+    }
+
+    pub(super) fn group_dialog_ui(&mut self, ui: &mut Ui, form: &mut GroupForm) {
         let submit = match form {
             GroupForm::Create(name) => {
                 ui.label("Group name");
@@ -140,13 +158,7 @@ impl App {
                     ui.label("Start VAIM without --demo to exchange real invites.");
                     return;
                 }
-                if ui
-                    .add_enabled(self.me.is_some(), Button::new("Copy My Invite"))
-                    .clicked()
-                {
-                    ctx.copy_text(self.me.as_ref().unwrap().invite());
-                    self.issue = "Your invite was copied.".into();
-                }
+                self.copy_invite_button(ui);
                 ui.label("Paste your friend's VAIM invite");
                 ui.text_edit_multiline(&mut self.invite);
                 choice.picker(ui, &self.prefs.groups);
@@ -379,7 +391,7 @@ mod tests {
                     },
                     |ctx| {
                         CentralPanel::default()
-                            .show(ctx, |ui| app.group_dialog_ui(ctx, ui, &mut form.clone()));
+                            .show(ctx, |ui| app.group_dialog_ui(ui, &mut form.clone()));
                     },
                 )
             };

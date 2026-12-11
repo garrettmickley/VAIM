@@ -18,6 +18,8 @@ The development version uses the gold envelope from the sign-on banner as VAIM�
 
 Beta.5 is the first release with in-app updates. If you have an earlier beta, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
 
+In the development build, an empty Buddy List lets you choose **Copy My Invite** as soon as you’re online. Use **Add Buddy** if your friend shared their invite. After you add them, the Buddy List shows whose acceptance you’re waiting for.
+
 For invite retries, delivery receipts, buddy removal, and saved away messages, see [what changed since beta.1](CHANGELOG.md). Maintainers can follow the [release and signing instructions](docs/updates.md).
 
 ## Contributing

@@ -53,13 +53,13 @@ The status beside your screen name shows how many Veilid network peers your app 
 
 ## Add your first buddy
 
-Only one of you needs to share an invite. Suppose you’re inviting Sam.
+Only one of you needs to share an invite. Suppose you’re inviting Seanald.
 
-1. **On your computer**, click **Add Buddy**, then **Copy My Invite**. Paste the whole invite into a private email or message to Sam. It begins with `vaim1.`. Your screen name alone won’t get Sam to your Buddy List.
-2. **On Sam’s computer**, Sam signs on, waits for **Online**, clicks **Add Buddy**, and pastes your invite into **Paste your friend's VAIM invite**. Leave the group as **Buddies** for now and click **Add Buddy** in the dialog.
-3. **Back on your computer**, look near the top of your Buddy List for the message that Sam wants to add you. Click **Accept**. You’ll now appear on each other’s lists. On the **Online** tab, double-click Sam’s name to open an IM, type a message, and press **Enter** or click **Send**.
+1. **On your computer**, click **Add Buddy**, then **Copy My Invite**. In the development build, you can also click **Copy My Invite** directly on the **Online** tab of your empty Buddy List. Wait for **Online** if the button is dimmed. Paste the whole invite into a private email or message to Seanald. It begins with `vaim1.`. Your screen name alone won’t get Seanald to your Buddy List.
+2. **On Seanald’s computer**, Seanald signs on, waits for **Online**, clicks **Add Buddy**, and pastes your invite into **Paste your friend's VAIM invite**. Leave the group as **Buddies** for now and click **Add Buddy** in the dialog.
+3. **Back on your computer**, look near the top of your Buddy List for the message that Seanald wants to add you. Click **Accept**. You’ll now appear on each other’s lists. On the **Online** tab, double-click Seanald’s name to open an IM, type a message, and press **Enter** or click **Send**.
 
-If you’re offline when Sam clicks **Add Buddy**, you’ll show as **Pending** on Sam’s list. Sam’s app sends the request right away, retries about once a minute while connected, and tries again when Sam signs back on or reconnects. You both need to be online at the same time for the request to reach you. If your status is **Away**, the request appears in your Buddy List as usual and you can respond when you return.
+If you’re offline when Seanald clicks **Add Buddy**, you’ll show as **Pending** on Seanald’s list. In the development build, the row reads **Waiting for [your screen name] to accept**. Seanald’s app sends the request right away, retries about once a minute while connected, and tries again when Seanald signs back on or reconnects. You both need to be online at the same time for the request to reach you. If your status is **Away**, the request appears in your Buddy List as usual and you can respond when you return.
 
 ![VAIM’s Buddy List in the offline demo. cassetteKid is online, paperSatellite is away, and pixelPilot is offline.](images/buddy-list.png)
 
