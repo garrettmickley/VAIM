@@ -19,12 +19,37 @@ jobs:
       - run: cargo test --locked --features veilid-core/mock-api public_network_exchange -- --ignored
       - run: cargo build --release --locked
       - if: runner.os == 'macOS'
-        run: sh packaging/macos.sh
+        run: |
+          sh packaging/macos.sh
+          extracted=$(mktemp -d)
+          ditto -x -k "dist/VAIM-macOS-$(uname -m).zip" "$extracted"
+          codesign --verify --strict --deep "$extracted/VAIM.app"
+          version=$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)
+          test "$("$extracted/VAIM.app/Contents/MacOS/vaim" --version)" = "VAIM $version"
       - if: runner.os == 'Linux'
-        run: sh packaging/linux.sh
+        run: |
+          sh packaging/linux.sh
+          sudo apt-get install -y "./dist/VAIM-linux-$(dpkg --print-architecture).deb"
+          version=$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)
+          test "$(/usr/bin/vaim --version)" = "VAIM $version"
+          test -f /usr/share/icons/hicolor/scalable/apps/org.vaim.svg
       - if: runner.os == 'Windows'
         shell: pwsh
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows.iss'
+      - name: Install, verify, and uninstall the Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          $dest = Join-Path $env:RUNNER_TEMP 'VAIM beta installation'
+          $setup = (Resolve-Path 'dist/VAIM-Windows-Setup.exe').Path
+          $result = Start-Process $setup -ArgumentList @('/VERYSILENT','/SP-','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $dest + '"')) -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Installer exit $($result.ExitCode)" }
+          $exe = Join-Path $dest 'vaim.exe'
+          $installed = & $exe --version | Out-String
+          if ($LASTEXITCODE -ne 0 -or $installed.Trim() -ne "VAIM $version") { throw "Unexpected installed version '$installed'" }
+          $result = Start-Process (Join-Path $dest 'unins000.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($result.ExitCode -ne 0 -or (Test-Path $exe)) { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: VAIM-${{ matrix.os }}
@@ -71,7 +96,8 @@ jobs:
           rpm_version=$(printf '%s' "$version" | sed 's/-/~/')
           assets+=("dist/vaim-${rpm_version}-1.fc44.x86_64.rpm")
           for asset in "${assets[@]}"; do test -s "$asset"; done
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "VAIM $version" --generate-notes "${assets[@]}"
+          awk '/^## / {if (section++) exit; next} section {print}' CHANGELOG.md > "$RUNNER_TEMP/vaim-release-notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "VAIM $version" --notes-file "$RUNNER_TEMP/vaim-release-notes.md" "${assets[@]}"
           if [[ "$version" == *-* ]]; then
             gh release edit "$GITHUB_REF_NAME" --prerelease --draft=false
           else

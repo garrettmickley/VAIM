@@ -15,7 +15,10 @@ pub(super) fn contents(ui: &mut Ui) {
         ui.label("Created by ");
         ui.hyperlink_to("Garrett Mickley", "https://garrettmickley.com/");
         ui.label(" and released under the ");
-        ui.hyperlink_to("MIT License", "https://github.com/garrettmickley/VAIM/blob/main/LICENSE");
+        ui.hyperlink_to(
+            "MIT License",
+            "https://github.com/garrettmickley/VAIM/blob/main/LICENSE",
+        );
         ui.label(".");
     });
     ui.separator();

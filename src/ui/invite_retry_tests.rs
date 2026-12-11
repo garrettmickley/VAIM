@@ -17,6 +17,33 @@ fn expect_request(outgoing: &mut Outgoing, peer: &Card) {
 }
 
 #[test]
+fn idle_ui_wakes_for_the_next_due_buddy_action() {
+    let (_dir, mut app, peer) = tests::setup();
+    let now = Instant::now() + PRESENCE_TIMEOUT;
+    app.next_ping = now + PRESENCE_INTERVAL;
+    assert_eq!(app.next_buddy_deadline(), Some(app.next_ping));
+
+    app.prefs.buddies.get_mut(&peer.id).unwrap().accepted = false;
+    app.send_buddy_request(peer.id.clone(), now);
+    assert_eq!(app.next_buddy_deadline(), Some(now + INVITE_RETRY_INTERVAL));
+
+    app.prefs.buddies.get_mut(&peer.id).unwrap().accepted = true;
+    app.receive(Packet {
+        from: peer.clone(),
+        body: app.presence(),
+    });
+    let expires = now + Duration::from_secs(3);
+    app.live.get_mut(&peer.id).unwrap().seen = expires - PRESENCE_TIMEOUT;
+    assert_eq!(app.next_buddy_deadline(), Some(expires));
+
+    app.clear_buddy_session(&peer.id);
+    app.prefs.buddies.clear();
+    assert_eq!(app.next_buddy_deadline(), None);
+    app.me = None;
+    assert_eq!(app.next_buddy_deadline(), None);
+}
+
+#[test]
 fn each_new_invite_sends_immediately_and_retries_on_its_own_minute() {
     let (_dir, mut app, _) = tests::setup();
     app.prefs.buddies.clear();

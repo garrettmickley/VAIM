@@ -81,9 +81,11 @@ impl DisplayIcon {
 
     fn show(&self, ui: &mut Ui, name: &str) -> Response {
         let response = ui.add(self.image(name));
-        if ui.is_rect_visible(response.rect) {
-            if let Some(delay) = self.next_frame {
-                ui.ctx().request_repaint_after(delay);
+        if let Some(delay) = self.next_frame {
+            if ui.is_rect_visible(response.rect)
+                && ui.input(|i| i.viewport().minimized != Some(true))
+            {
+                ui.ctx().request_repaint_after_for(delay, ViewportId::ROOT);
             }
         }
         response

@@ -29,11 +29,13 @@ impl Default for Updates {
     }
 }
 impl Updates {
-    fn run(&mut self, job: impl FnOnce() -> Outcome + Send + 'static) {
+    fn run(&mut self, ctx: &Context, job: impl FnOnce() -> Outcome + Send + 'static) {
         let (tx, rx) = mpsc::channel();
         self.worker = Some(rx);
+        let ctx = ctx.clone();
         std::thread::spawn(move || {
             let _ = tx.send(job());
+            ctx.request_repaint_of(ViewportId::ROOT);
         });
     }
     pub(super) fn check_now(&mut self) {
@@ -51,7 +53,7 @@ impl Updates {
             && (updates::configured() || self.manual)
         {
             self.next = Instant::now() + Duration::from_secs(3600);
-            self.run(|| Outcome::Check(updates::check()));
+            self.run(ctx, || Outcome::Check(updates::check()));
         }
         if let Some(rx) = &self.worker {
             match rx.try_recv() {
@@ -94,11 +96,14 @@ impl Updates {
                 Err(TryRecvError::Empty) => {}
             }
         }
+        if self.worker.is_none() && updates::configured() {
+            ctx.request_repaint_after(self.next.saturating_duration_since(Instant::now()));
+        }
         let visible = self
             .offer
             .as_ref()
-            .filter(|o| self.dismissed.as_ref() != Some(&o.version))
-            .cloned();
+            .filter(|o| self.dismissed.as_ref() != Some(&o.version));
+        let mut install = None;
         if visible.is_some() || !self.message.is_empty() {
             TopBottomPanel::top("vaim-update").show(ctx, |ui| {
                 if let Some(offer) = visible {
@@ -115,9 +120,9 @@ impl Updates {
                             {
                                 self.installing = true;
                                 self.message = "Downloading and verifying the update…".into();
-                                self.run(move || Outcome::Install(updates::install(offer)));
+                                install = Some(offer.clone());
                             } else if ui.button("Later").clicked() {
-                                self.dismissed = self.offer.as_ref().map(|o| o.version.clone());
+                                self.dismissed = Some(offer.version.clone());
                                 self.message.clear();
                             }
                         });
@@ -131,6 +136,41 @@ impl Updates {
                 }
             });
         }
+        if let Some(offer) = install {
+            self.run(ctx, move || Outcome::Install(updates::install(offer)));
+        }
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn completed_check_wakes_an_idle_window_to_display_the_result() {
+        let ctx = Context::default();
+        for _ in 0..3 {
+            let _ = ctx.run(Default::default(), |_| {});
+        }
+        let (tx, repaint) = mpsc::channel();
+        ctx.set_request_repaint_callback(move |request| {
+            let _ = tx.send(request.viewport_id);
+        });
+        let mut updates = Updates {
+            manual: true,
+            next: Instant::now() + Duration::from_secs(3600),
+            ..Default::default()
+        };
+        updates.run(&ctx, || Outcome::Check(Ok(None)));
+        assert_eq!(
+            repaint.recv_timeout(Duration::from_secs(5)).unwrap(),
+            ViewportId::ROOT
+        );
+        let _ = ctx.run(Default::default(), |ctx| {
+            assert!(!updates.panel(ctx));
+        });
+        assert!(updates.worker.is_none());
+        assert_eq!(updates.message, "No newer release for this computer.");
     }
 }

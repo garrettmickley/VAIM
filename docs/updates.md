@@ -1,6 +1,6 @@
 # Ship an in-app update
 
-A release has a signed JSON file at a permanent HTTPS address and one installer per supported system. The installed app checks the file at startup and hourly. The publisher selects the release by publishing the signed file after the packages are available. Beta.5 is the first updater-enabled release. Its six verified packages are published on [GitHub Releases](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5). The tester Drive folder mirrors those files for the initial install. Installed copies check the signed GitHub feed.
+A release has a signed JSON file at a permanent HTTPS address and one installer per supported system. The installed app checks the file at startup and hourly. The publisher selects the release by publishing the signed file after the packages are available. Beta.5 is the first updater-enabled release. An installed beta.5 copy can receive beta.6 through this channel. Distribute the six matching packages on [GitHub Releases](https://github.com/garrettmickley/VAIM/releases) and mirror them in the versioned tester Drive folder. Installed copies check the signed GitHub feed.
 
 ## Set up the release channel once
 
@@ -33,14 +33,14 @@ Attach tested installers to a draft GitHub Release and click **Publish release**
 ## Publish each release manually
 
 1. Set the new application version, update the packaging version fields, build and test the installers, and collect this release’s verified packages in their own directory. The updater compares semantic versions, including beta numbers. An existing installation only offers a strictly newer version.
-2. Upload the packages to a GitHub Release with a versioned tag such as `v1.0.0-beta.5`. Publish the release and copy each installer’s direct download URL. The Windows update payload is the Inno Setup EXE, and the Mac payload is the ZIP containing VAIM.app. Linux uses the matching system package.
-3. Sign the release using one `--package TARGET FILE HTTPS_URL` for each platform ready to receive the update. Use the public asset names and exact files that passed installation checks. For reference, this command reproduces the six entries in the beta.5 feed using the verified files in `dist/1.0.0-beta.5/`. It writes a candidate manifest in `dist/` so the tester folder contains only installers and ZIPs.
+2. Upload the packages to a GitHub Release with a versioned tag such as `v1.0.0-beta.6`. Publish the release and copy each installer’s direct download URL. The Windows update payload is the Inno Setup EXE, and the Mac payload is the ZIP containing VAIM.app. Linux uses the matching system package.
+3. Sign the release using one `--package TARGET FILE HTTPS_URL` for each platform ready to receive the update. Use the public asset names and exact files that passed installation checks. For reference, this command reproduces the six entries in the beta.6 feed using the files in `dist/1.0.0-beta.6/`. It writes a candidate manifest in `dist/` so the tester folder contains only installers and ZIPs.
 
    ```sh
-   version=1.0.0-beta.5
+   version=1.0.0-beta.6
    packages="dist/$version"
    base="https://github.com/garrettmickley/VAIM/releases/download/v$version"
-   rpm=vaim-1.0.0.beta.5-1.fc44.x86_64.rpm
+   rpm=vaim-1.0.0.beta.6-1.fc44.x86_64.rpm
    python3 packaging/update-feed.py --key .release-keys/vaim-release.pem \
      --version "$version" --output "dist/$version-feed-candidate.json" \
      --package macos-aarch64 "$packages/VAIM-macOS-arm64.zip" "$base/VAIM-macOS-arm64.zip" \

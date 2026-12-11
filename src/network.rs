@@ -4,10 +4,12 @@ use std::{
     collections::HashMap,
     path::PathBuf,
     sync::{mpsc, Arc},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::sync::mpsc as channel;
 use veilid_core::*;
+
+pub(crate) const PRESENCE_INTERVAL: Duration = Duration::from_secs(15);
 
 pub enum Event {
     Online(Card, AddressOwner),
@@ -17,6 +19,22 @@ pub enum Event {
     SendFailed(String, String, std::time::Instant),
     Stopped(String),
 }
+#[derive(Clone)]
+struct EventSender {
+    tx: mpsc::Sender<Event>,
+    wake: Option<eframe::egui::Context>,
+}
+
+impl EventSender {
+    fn send(&self, event: Event) {
+        if self.tx.send(event).is_ok() {
+            if let Some(ctx) = &self.wake {
+                ctx.request_repaint_of(eframe::egui::ViewportId::ROOT);
+            }
+        }
+    }
+}
+
 struct Trace {
     message: Option<(String, bool)>,
 }
@@ -42,16 +60,10 @@ impl Trace {
         }
     }
 
-    fn failed(
-        &self,
-        events: &mpsc::Sender<Event>,
-        peer: &str,
-        when: std::time::Instant,
-        reason: &str,
-    ) {
+    fn failed(&self, events: &EventSender, peer: &str, when: std::time::Instant, reason: &str) {
         self.log(reason);
         if let Some((id, false)) = &self.message {
-            let _ = events.send(Event::SendFailed(peer.into(), id.clone(), when));
+            events.send(Event::SendFailed(peer.into(), id.clone(), when));
         }
     }
 }
@@ -60,15 +72,27 @@ struct Outbound {
     bytes: Vec<u8>,
     trace: Trace,
     when: std::time::Instant,
+    ping_deadline: Option<Instant>,
+}
+
+fn ping_deadline(body: &Body, queued: Instant) -> Option<Instant> {
+    matches!(body, Body::Ping).then(|| queued + PRESENCE_INTERVAL)
 }
 pub struct Link {
     pub events: mpsc::Receiver<Event>,
     commands: Option<channel::Sender<(Card, Body, std::time::Instant)>>,
 }
 impl Link {
-    pub fn start(dir: PathBuf, id: Identity, name: String, address: Option<AddressOwner>) -> Self {
+    pub fn start(
+        dir: PathBuf,
+        id: Identity,
+        name: String,
+        address: Option<AddressOwner>,
+        wake: Option<eframe::egui::Context>,
+    ) -> Self {
         let (tx, commands) = channel::channel(256);
-        let (events, rx) = mpsc::channel();
+        let (sender, rx) = mpsc::channel();
+        let events = EventSender { tx: sender, wake };
         std::thread::spawn(move || {
             let result = tokio::runtime::Builder::new_multi_thread()
                 .worker_threads(2)
@@ -76,7 +100,7 @@ impl Link {
                 .build()
                 .map_err(anyhow::Error::from)
                 .and_then(|rt| rt.block_on(run(dir, id, name, address, commands, events.clone())));
-            let _ = events.send(Event::Stopped(
+            events.send(Event::Stopped(
                 result.err().map(|e| e.to_string()).unwrap_or_default(),
             ));
         });
@@ -170,7 +194,7 @@ async fn run(
     name: String,
     address: Option<AddressOwner>,
     mut commands: channel::Receiver<(Card, Body, std::time::Instant)>,
-    events: mpsc::Sender<Event>,
+    events: EventSender,
 ) -> Result<()> {
     let (updates, mut inbox) = channel::unbounded_channel();
     let mut config = VeilidConfig::new("VAIM", "VAIM", "org", Some(&dir.to_string_lossy()), None);
@@ -230,7 +254,7 @@ async fn serve(
     name: String,
     mut address: Option<AddressOwner>,
     commands: &mut channel::Receiver<(Card, Body, std::time::Instant)>,
-    events: &mpsc::Sender<Event>,
+    events: &EventSender,
     inbox: &mut channel::UnboundedReceiver<VeilidUpdate>,
 ) -> Result<()> {
     let rc = api.routing_context()?;
@@ -240,7 +264,12 @@ async fn serve(
     let mut queues = HashMap::new();
     let mut workers = tokio::task::JoinSet::new();
     let mut last_peer_count = None;
-    let mut tick = tokio::time::interval(Duration::from_secs(5));
+    let mut was_ready = None;
+    let refresh_interval = Duration::from_secs(5);
+    let mut publish_retry_delay = refresh_interval;
+    let mut next_publish = std::time::Instant::now();
+    let mut tick = tokio::time::interval(refresh_interval);
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         let action = tokio::select! {
             _ = tick.tick() => Activity::Refresh,
@@ -250,30 +279,45 @@ async fn serve(
         match action {
             Activity::Stop => break,
             Activity::Refresh => {
-                let attachment = api.get_state().await?.attachment;
+                // An empty condition returns the current attachment immediately. A full
+                // state snapshot also copies the peer table and node configuration.
+                let attachment = api
+                    .wait_for_attachment_condition(Some(Default::default()), None)
+                    .await?;
                 let peer_count = u64::from(attachment.live_peer_count);
                 if last_peer_count != Some(peer_count) {
                     last_peer_count = Some(peer_count);
-                    let _ = events.send(Event::PeerCount(peer_count));
+                    events.send(Event::PeerCount(peer_count));
                 }
+                let previous_ready = was_ready.replace(attachment.public_internet_ready);
                 if !attachment.public_internet_ready {
-                    if let Some(r) = route.take() {
-                        let _ = api.release_private_route(r);
+                    if previous_ready != Some(false) {
+                        if let Some(r) = route.take() {
+                            let _ = api.release_private_route(r);
+                        }
+                        me = None;
+                        queues.clear();
+                        next_publish = std::time::Instant::now();
+                        publish_retry_delay = refresh_interval;
+                        events.send(Event::Offline("Connecting".into()));
                     }
-                    me = None;
-                    queues.clear();
-                    let _ = events.send(Event::Offline("Connecting".into()));
-                } else if route.is_none() {
+                } else if route.is_none() && std::time::Instant::now() >= next_publish {
                     match publish(api, &rc, address.as_ref()).await {
                         Ok((r, owner)) => {
+                            publish_retry_delay = refresh_interval;
                             address = Some(owner.clone());
                             let card = id.card(owner.0.to_string(), name.clone());
                             route = Some(r);
                             me = Some(card.clone());
-                            let _ = events.send(Event::Online(card, owner));
+                            events.send(Event::Online(card, owner));
                         }
                         Err(e) => {
-                            let _ = events.send(Event::Offline(format!("Reconnecting: {e}")));
+                            // Keep polling attachment while spacing out DHT writes and
+                            // route allocations during a prolonged network failure.
+                            next_publish = std::time::Instant::now() + publish_retry_delay;
+                            publish_retry_delay =
+                                (publish_retry_delay * 2).min(Duration::from_secs(60));
+                            events.send(Event::Offline(format!("Reconnecting: {e}")));
                         }
                     }
                 }
@@ -284,17 +328,21 @@ async fn serve(
             {
                 if let Ok(packet) = id.unpack(m.message()) {
                     Trace::new(&packet.body).log("received");
-                    let _ = events.send(Event::Incoming(packet));
+                    events.send(Event::Incoming(packet));
                 }
             }
             Activity::Update(VeilidUpdate::RouteChange(c)) => {
                 if route.as_ref().is_some_and(|r| c.dead_routes.contains(r)) {
                     route = None;
                     me = None;
-                    let _ = events.send(Event::Offline("Reconnecting…".into()));
+                    events.send(Event::Offline("Reconnecting…".into()));
                 }
             }
             Activity::Send(peer, body, when) => {
+                let ping_deadline = ping_deadline(&body, when);
+                if ping_deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+                    continue;
+                }
                 let trace = Trace::new(&body);
                 let Some(from) = me.clone() else {
                     trace.failed(events, &peer.id, when, "offline");
@@ -316,7 +364,12 @@ async fn serve(
                     ));
                     tx
                 });
-                if let Err(error) = queue.try_send(Outbound { bytes, trace, when }) {
+                if let Err(error) = queue.try_send(Outbound {
+                    bytes,
+                    trace,
+                    when,
+                    ping_deadline,
+                }) {
                     error
                         .into_inner()
                         .trace
@@ -339,7 +392,7 @@ async fn peer_sender(
     rc: RoutingContext,
     address: String,
     peer: String,
-    events: mpsc::Sender<Event>,
+    events: EventSender,
     mut queue: channel::Receiver<Outbound>,
 ) {
     let Ok(key) = address.parse::<RecordKey>() else {
@@ -347,7 +400,18 @@ async fn peer_sender(
     };
     let mut route = None;
     let mut resolved_at = std::time::Instant::now();
-    while let Some(Outbound { bytes, trace, when }) = queue.recv().await {
+    while let Some(Outbound {
+        bytes,
+        trace,
+        when,
+        ping_deadline,
+    }) = queue.recv().await
+    {
+        // A new probe is due each interval. Skip delayed probes before starting a
+        // lookup, so a slow route cannot build up a burst of obsolete presence checks.
+        if ping_deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            continue;
+        }
         // A sleeping buddy may return on a different route even if the old send still succeeds.
         if resolved_at.elapsed() > Duration::from_secs(60) {
             if let Some(r) = route.take() {
@@ -358,7 +422,12 @@ async fn peer_sender(
         for attempt in 0..2 {
             if route.is_none() {
                 let resolved = async {
-                    let _ = rc.open_dht_record(key.clone(), None, None).await?;
+                    // The forced subkey read below already queries the network for the
+                    // current route. A buddy record doesn't also need a rehydration check.
+                    let options = OpenDHTRecordOptions {
+                        rehydrate: Some(false),
+                    };
+                    let _ = rc.open_dht_record(key.clone(), None, Some(options)).await?;
                     let val = rc
                         .get_dht_value(key.clone(), 0, true)
                         .await?
@@ -414,7 +483,45 @@ async fn peer_sender(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
+
+    #[test]
+    fn only_queued_presence_probes_expire() {
+        let now = Instant::now();
+        assert_eq!(
+            ping_deadline(&Body::Ping, now),
+            Some(now + PRESENCE_INTERVAL)
+        );
+        for body in [
+            Body::Request,
+            Body::Accept,
+            Body::Ack("received".into()),
+            Body::Bye,
+        ] {
+            assert_eq!(ping_deadline(&body, now), None);
+        }
+    }
+
+    #[test]
+    fn network_event_is_queued_before_waking_the_buddy_list() {
+        let (tx, rx) = mpsc::channel();
+        let ctx = eframe::egui::Context::default();
+        let (painted, repaint) = mpsc::channel();
+        let rx = std::sync::Mutex::new(rx);
+        ctx.set_request_repaint_callback(move |info| {
+            assert_eq!(info.viewport_id, eframe::egui::ViewportId::ROOT);
+            assert!(matches!(
+                rx.lock().unwrap().try_recv(),
+                Ok(Event::PeerCount(3))
+            ));
+            painted.send(()).unwrap();
+        });
+        EventSender {
+            tx,
+            wake: Some(ctx),
+        }
+        .send(Event::PeerCount(3));
+        repaint.try_recv().expect("the sleeping UI needs to wake");
+    }
 
     fn wait_for<T>(link: &Link, select: impl Fn(Event) -> Option<T>) -> Result<T> {
         let deadline = Instant::now() + Duration::from_secs(180);
@@ -507,11 +614,13 @@ mod tests {
             Identity::default(),
             "Test Alice".into(),
             None,
+            None,
         );
         let mut bob = Link::start(
             dir.path().join("bob"),
             Identity::default(),
             "Test Bob".into(),
+            None,
             None,
         );
         let online = |event| {
@@ -581,6 +690,7 @@ mod tests {
             Identity::default(),
             "Friend".into(),
             None,
+            None,
         );
         let buddy = wait_for(&friend, online)?;
         let mut prefs = Settings {
@@ -614,6 +724,7 @@ mod tests {
                 prefs.identity.clone(),
                 name.into(),
                 prefs.address_owner.clone(),
+                None,
             );
             let (card, owner) = wait_for(&link, |event| match event {
                 Event::Online(card, owner) => Some((card, owner)),

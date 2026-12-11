@@ -10,7 +10,7 @@ I wanted that experience back, and I wanted it to work without a company running
 
 The first time you sign on, you choose a screen name and a local password. VAIM creates your identity on your computer and encrypts your saved profile, including your Buddy List. Your password unlocks that profile on your device. There’s no central account or email signup. You also get an offline recovery key to keep somewhere private in case you forget your password.
 
-Say you want to add your friend Seanald. You click **Add Buddy**, copy your invite, and send it to Seanald through a channel you already use. In the development build, you can also copy your invite right from your empty Buddy List once you’re online. Seanald pastes it into VAIM, and you get a buddy request to accept. You only need to make that introduction once. The next time you’re both signed on, you can see each other in your buddy lists and start chatting.
+Say you want to add your friend Seanald. You click **Add Buddy**, copy your invite, and send it to Seanald through a channel you already use. You can also copy your invite right from your empty Buddy List once you’re online. Seanald pastes it into VAIM, and you get a buddy request to accept. You only need to make that introduction once. The next time you’re both signed on, you can see each other in your buddy lists and start chatting.
 
 When you send Seanald a message, VAIM encrypts it so Seanald’s app can open it. Other computers on the Veilid network help carry it there without needing to read it. There’s no central VAIM server collecting everyone’s messages. You’ll see **Sending…** while VAIM waits for a receipt. If delivery stays unconfirmed, you can click **Retry** beside the message. When a check mark appears beside your IM, you know it reached Seanald’s app.
 
@@ -30,6 +30,6 @@ VAIM also signs each message with your Ed25519 key and encrypts the signed packe
 
 ## Download the beta
 
-VAIM 1.0.0-beta.5 is available for macOS (Apple Silicon and Intel), Windows x64, Ubuntu 24.04 (AMD64 and ARM64), and Fedora 44 x86-64. Pick the package for your computer on the [beta.5 download page](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5).
+VAIM 1.0.0-beta.6 is available for macOS (Apple Silicon and Intel), Windows x64, Ubuntu 24.04 (AMD64 and ARM64), and Fedora 44 x86-64. Pick the package for your computer on the [beta.6 download page](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6).
 
-If you’ve been testing an earlier beta, quit VAIM and install beta.5 once. Sign back in with your usual password. When the next release is ready for your computer, VAIM will offer to download it and restart. Choose **Later** if you’re still talking to someone.
+If you have beta.5, VAIM can offer beta.6 when you open the app. You can also choose **My VAIM → Check for updates…**. If you have beta.4 or earlier, quit VAIM, install the current package, and sign back in with your usual password. Choose **Later** if you’re still talking to someone.

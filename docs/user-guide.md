@@ -1,10 +1,10 @@
 # Getting started with VAIM
 
-This guide covers VAIM **1.0.0-beta.5**, released December 10, 2026. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
+This guide covers VAIM **1.0.0-beta.6**. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
 
 ## Choose your download
 
-Get the package for your computer from the [beta.5 release](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5). If you received a tester Drive link, the beta.5 folder contains the same six files.
+Get the package for your computer from the [beta.6 release](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6). If you received a tester Drive link, the beta.6 folder contains the same six files.
 
 | Computer | Filename |
 | --- | --- |
@@ -13,11 +13,11 @@ Get the package for your computer from the [beta.5 release](https://github.com/g
 | Windows x64 | `VAIM-Windows-Setup.exe` |
 | Ubuntu 24.04 on Intel or AMD x86-64 | `VAIM-linux-amd64.deb` |
 | Ubuntu 24.04 on ARM64 | `VAIM-linux-arm64.deb` |
-| Fedora 44 on Intel or AMD x86-64 | `vaim-1.0.0.beta.5-1.fc44.x86_64.rpm` |
+| Fedora 44 on Intel or AMD x86-64 | `vaim-1.0.0.beta.6-1.fc44.x86_64.rpm` |
 
-If you already use VAIM, finish your chats and quit before installing. Your Buddy List and settings stay in your profile. Reopen VAIM and sign on with your usual password.
+If you already have beta.5, you can install beta.6 from its update prompt. Finish your chats before restarting. If you’re installing a package yourself, quit VAIM first. Your Buddy List and settings stay in your profile. Reopen VAIM and sign on with your usual password.
 
-If you’re using the development version after beta.5, look for the gold envelope with blue motion lines on a navy background to reopen VAIM from the Dock, taskbar, or app launcher. The published beta.5 can still show a lowercase “e” in the Mac Dock.
+Look for the gold envelope with blue motion lines on a navy background to reopen VAIM from the Dock, taskbar, or app launcher.
 
 ## Install VAIM on your Mac
 
@@ -37,15 +37,15 @@ Run `VAIM-Windows-Setup.exe` and follow the installer. If you used the portable 
 
 On Ubuntu 24.04, run `dpkg --print-architecture` to choose your download. Open a terminal in the download folder and run `sudo apt install ./VAIM-linux-amd64.deb` for amd64 or `sudo apt install ./VAIM-linux-arm64.deb` for arm64.
 
-On Fedora 44 x86-64, open a terminal in the download folder and run `sudo dnf install ./vaim-1.0.0.beta.5-1.fc44.x86_64.rpm`. On either distribution, run `vaim --version` to confirm the installation reports `VAIM 1.0.0-beta.5`, then open **VAIM** from the applications menu.
+On Fedora 44 x86-64, open a terminal in the download folder and run `sudo dnf install ./vaim-1.0.0.beta.6-1.fc44.x86_64.rpm`. On either distribution, run `vaim --version` to confirm the installation reports `VAIM 1.0.0-beta.6`, then open **VAIM** from the applications menu.
 
 ## Check for updates
 
-Beta.5 is the first version with the updater. Install it once from your download link. After that, VAIM checks when you open it and once an hour while it’s running. Choose **My VAIM → Check for updates…** to check immediately. When you’re current, VAIM says “No newer release for this computer.”
+If you have beta.4 or earlier, install the current download once. From beta.5 onward, VAIM checks when you open it and once an hour while it’s running. Choose **My VAIM → Check for updates…** to check immediately. When you’re current, VAIM says “No newer release for this computer.”
 
 When an update is available, choose **Update and restart**. VAIM verifies the download before installing it. Restarting ends open chats and clears drafts, so choose **Later** if you want to finish a conversation first. Linux may ask you to approve the system package installation. Sign back in with your usual password after VAIM reopens.
 
-## About VAIM and the peer count (development build)
+## About VAIM and the peer count
 
 Choose **My VAIM → About VAIM…** to see your installed version. **GitHub** opens the source repository, **Documentation** opens this guide, and **Support** opens GitHub Issues, where you can report a problem. The author credit links to Garrett Mickley’s website and the project’s MIT License.
 
@@ -55,11 +55,11 @@ The status beside your screen name shows how many Veilid network peers your app 
 
 Only one of you needs to share an invite. Suppose you’re inviting Seanald.
 
-1. **On your computer**, click **Add Buddy**, then **Copy My Invite**. In the development build, you can also click **Copy My Invite** directly on the **Online** tab of your empty Buddy List. Wait for **Online** if the button is dimmed. Paste the whole invite into a private email or message to Seanald. It begins with `vaim1.`. Your screen name alone won’t get Seanald to your Buddy List.
+1. **On your computer**, click **Add Buddy**, then **Copy My Invite**. You can also click **Copy My Invite** directly on the **Online** tab of your empty Buddy List. Wait for **Online** if the button is dimmed. Paste the whole invite into a private email or message to Seanald. It begins with `vaim1.`. Your screen name alone won’t get Seanald to your Buddy List.
 2. **On Seanald’s computer**, Seanald signs on, waits for **Online**, clicks **Add Buddy**, and pastes your invite into **Paste your friend's VAIM invite**. Leave the group as **Buddies** for now and click **Add Buddy** in the dialog.
 3. **Back on your computer**, look near the top of your Buddy List for the message that Seanald wants to add you. Click **Accept**. You’ll now appear on each other’s lists. On the **Online** tab, double-click Seanald’s name to open an IM, type a message, and press **Enter** or click **Send**.
 
-If you’re offline when Seanald clicks **Add Buddy**, you’ll show as **Pending** on Seanald’s list. In the development build, the row reads **Waiting for [your screen name] to accept**. Seanald’s app sends the request right away, retries about once a minute while connected, and tries again when Seanald signs back on or reconnects. You both need to be online at the same time for the request to reach you. If your status is **Away**, the request appears in your Buddy List as usual and you can respond when you return.
+If you’re offline when Seanald clicks **Add Buddy**, you’ll show as **Pending** on Seanald’s list. The row reads **Waiting for [your screen name] to accept**. Seanald’s app sends the request right away, retries about once a minute while connected, and tries again when Seanald signs back on or reconnects. You both need to be online at the same time for the request to reach you. If your status is **Away**, the request appears in your Buddy List as usual and you can respond when you return.
 
 ![VAIM’s Buddy List in the offline demo. cassetteKid is online, paperSatellite is away, and pixelPilot is offline.](images/buddy-list.png)
 
@@ -75,7 +75,7 @@ If you see **Unconfirmed · Retry**, VAIM hasn’t received a delivery confirmat
 
 Closing an IM window keeps its conversation and draft available until you sign off. Double-click the buddy again to pick up where you left off. **My VAIM → Sign Off** or quitting VAIM clears your local conversations and drafts. Your friend’s copy lasts for their own session.
 
-In the development build, a bold name and a small envelope in your Buddy List mean there’s an unread IM or automatic away reply. Bring Seanald’s IM window into focus to clear his envelope. Other buddies’ envelopes stay until you view their conversations. IMs received while VAIM is locked follow the same rule after you unlock it.
+A bold name and a small envelope in your Buddy List mean there’s an unread IM or automatic away reply. Bring Seanald’s IM window into focus to clear his envelope. Other buddies’ envelopes stay until you view their conversations. IMs received while VAIM is locked follow the same rule after you unlock it.
 
 ## Set an away message or edit your profile
 
@@ -119,11 +119,11 @@ Restore is available on a fresh installation with no local profile. Use the move
 
 ## Organize your Buddy List
 
-In the development build, open **List Setup** and click **Create Group…**. Enter a name such as Bandmates and click **Create Group**. The group appears immediately and stays on your list when it’s empty.
+Open **List Setup** and click **Create Group…**. Enter a name such as Bandmates and click **Create Group**. The group appears immediately and stays on your list when it’s empty.
 
-To move a buddy, select their name in **List Setup** and click **Move to Group…**. Choose a group, or choose **New Group…** and enter a name, then click **Move Buddy**. The same picker is available in **Add Buddy**. If you use the released beta.5, type the group name directly when adding or moving a buddy.
+To move a buddy, select their name in **List Setup** and click **Move to Group…**. Choose a group, or choose **New Group…** and enter a name, then click **Move Buddy**. The same picker is available in **Add Buddy**.
 
-To delete a custom group in the development build, open **List Setup → Delete Group…** and choose the group. VAIM shows how many buddies will move to **Buddies**. Click **Delete Group** to confirm or **Cancel** to keep the group. Open chats, drafts, and pending invites stay intact. **Buddies** is permanent.
+To delete a custom group, open **List Setup → Delete Group…** and choose the group. VAIM shows how many buddies will move to **Buddies**. Click **Delete Group** to confirm or **Cancel** to keep the group. Open chats, drafts, and pending invites stay intact. **Buddies** is permanent.
 
 Switch back to **Online** to open conversations by double-clicking. The arrow beside a group folds or expands its list.
 
@@ -131,11 +131,9 @@ To remove someone, select their name in **List Setup** and click **Remove Buddy�
 
 Removal changes only your Buddy List. If they still have you on theirs, you’ll appear offline, and their IMs won’t reach you. You can add them again using their existing invite. If they send you a new buddy request, VAIM will ask you to accept it.
 
-To block someone in beta.5, right-click their name (Control-click on a Mac) and choose **Block Buddy**. This removes them from your list, clears your IM window and draft with them, and stops VAIM from answering their messages or presence requests. You can also choose **Block** on an incoming buddy request.
+To block someone, right-click their name (Control-click on a Mac) and choose **Block Buddy…**. Check the screen name in the confirmation and choose **Block Buddy**. VAIM removes them from your list, clears your local IM window and draft with them, and stops answering their messages or presence requests. Choosing **Block** on an incoming request also asks for confirmation before VAIM dismisses it and blocks future contact. Choose **Cancel** to keep the buddy or request.
 
-In the development build, **Block Buddy…** opens a confirmation showing the screen name and what will be cleared. Check the name and choose **Block Buddy** to confirm. Choosing **Block** on an incoming request also asks for confirmation before VAIM dismisses it and blocks future contact. Choose **Cancel** to keep the buddy or request.
-
-To reconnect later, open **My VAIM → Blocked Buddies…** and click **Unblock** beside the entry. New blocks in the development build show the last known screen name and short ID. Older blocks show the short ID alone. After unblocking, you can add each other again through an invite.
+To reconnect later, open **My VAIM → Blocked Buddies…** and click **Unblock** beside the entry. New blocks show the last known screen name and short ID. Older blocks show the short ID alone. After unblocking, you can add each other again through an invite.
 
 ## When something doesn’t work
 

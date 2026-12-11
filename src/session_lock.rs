@@ -14,7 +14,7 @@ pub fn take() -> bool {
 fn locked() {
     LOCK.store(true, Ordering::Release);
     if let Some(ui) = UI.get() {
-        ui.request_repaint();
+        ui.request_repaint_of(eframe::egui::ViewportId::ROOT);
     }
 }
 #[cfg(target_os = "macos")]

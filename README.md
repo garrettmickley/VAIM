@@ -1,6 +1,6 @@
 # VAIM
 
-Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. This checkout builds **1.0.0-beta.5**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
+Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. This checkout builds **1.0.0-beta.6**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
 
 For help installing VAIM, adding your first buddy, and using the desktop app, start with the [VAIM user guide](docs/user-guide.md).
 
@@ -8,21 +8,21 @@ See the [changelog](CHANGELOG.md) for changes in each beta.
 
 The sign-on window shows the installed version. From a terminal, run `vaim --version` to check it without opening a profile.
 
-In the development build, **My VAIM → About VAIM…** shows the installed version and links to the project, documentation, support, author, and license. The Buddy List also shows the number of Veilid peers your app can see while connecting and online.
+**My VAIM → About VAIM…** shows the installed version and links to the project, documentation, support, author, and license. The Buddy List also shows the number of Veilid peers your app can see while connecting and online.
 
-The development version uses the gold envelope from the sign-on banner as VAIM’s desktop icon. Look for it in the macOS Dock, Windows taskbar, or Linux app launcher.
+VAIM uses the gold envelope from the sign-on banner as VAIM’s desktop icon. Look for it in the macOS Dock, Windows taskbar, or Linux app launcher.
 
 ## Download and update
 
-[Download VAIM 1.0.0-beta.5](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.5) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames.
+[Download VAIM 1.0.0-beta.6](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames.
 
-Beta.5 is the first release with in-app updates. If you have an earlier beta, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
+Beta.5 is the first release with in-app updates. If you have beta.5, use its update prompt to move to beta.6. For beta.4 or earlier, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
 
-In the development build, an empty Buddy List lets you choose **Copy My Invite** as soon as you’re online. Use **Add Buddy** if your friend shared their invite. After you add them, the Buddy List shows whose acceptance you’re waiting for.
+An empty Buddy List lets you choose **Copy My Invite** as soon as you’re online. Use **Add Buddy** if your friend shared their invite. After you add them, the Buddy List shows whose acceptance you’re waiting for.
 
 For invite retries, delivery receipts, buddy removal, and saved away messages, see [what changed since beta.1](CHANGELOG.md). Maintainers can follow the [release and signing instructions](docs/updates.md).
 
-In the development build, a bold screen name and an envelope identify buddies with unread IMs. Focusing a buddy’s conversation clears its envelope, even with sounds muted.
+A bold screen name and an envelope identify buddies with unread IMs. Focusing a buddy’s conversation clears its envelope, even with sounds muted.
 
 ## Contributing
 
@@ -40,9 +40,9 @@ Choose a screen name, create a local password, and save the offline recovery key
 
 Both people need to be signed on for live IMs. Press Enter to send an IM and Shift+Enter for a new line. Use **My VAIM → Edit Profile** to set a buddy icon and formatted profile. Open **Away…** to write a one-time message or save a named favorite. You can edit or delete saved messages and use the same font, color, bold, and italic controls as in an IM.
 
-To remove a buddy or cancel a pending invite, select the name and choose **People → Remove Buddy…**. Confirming removes them from your list and clears your local conversation and draft. You can use their invite to reconnect later.
+Use **List Setup** to create groups, move buddies, or delete a group. Deleting a group moves its members back to **Buddies**. To remove a buddy or cancel a pending invite, select the name and choose **People → Remove Buddy…**. Confirming removes them from your list and clears your local conversation and draft. You can use their invite to reconnect later.
 
-In the development build, choose **Block Buddy…** on a buddy or **Block** on an incoming request, then confirm the screen name. **My VAIM → Blocked Buddies…** lists new blocks by screen name and short ID. Choose **Unblock** to allow another invitation.
+Choose **Block Buddy…** on a buddy or **Block** on an incoming request, then confirm the screen name. **My VAIM → Blocked Buddies…** lists new blocks by screen name and short ID. Choose **Unblock** to allow another invitation.
 
 ## What stays on the computer
 
@@ -50,7 +50,7 @@ The profile stores your identity keys, buddies, pending requests, groups, saved 
 
 Closing an IM window keeps the conversation for this session. Signing off or quitting clears local transcripts and drafts. A peer’s copy follows that peer’s session. Outgoing IMs and automatic away replies show **Sending…** until the receiving app acknowledges them. VAIM then draws a check mark beside the message, independent of the chat font. A send failure or 30 seconds without a receipt enables **Retry**. Retrying uses the original message ID so the buddy’s app can recognize a duplicate. A late receipt still confirms delivery.
 
-The embedded Veilid node publishes a private route in a persistent network address record. VAIM encrypts each application packet to its intended recipient and verifies the sender’s signature. If Veilid reports an invalid target or a lost connection during a send, VAIM looks up the buddy’s route again and retries once. Buddies exchange presence directly. The app implements no central account directory or offline message service.
+The embedded Veilid node publishes a private route in a persistent network address record. VAIM encrypts each application packet to its intended recipient and verifies the sender’s signature. If Veilid reports an invalid target or a lost connection during a send, VAIM looks up the buddy’s route again and retries once. Buddies exchange presence directly. VAIM refreshes buddy routes without a second network check on the same lookup and spaces out attempts to publish a route if Veilid is unavailable. Desktop windows wake for incoming events, animations, and scheduled checks. The app implements no central account directory or offline message service.
 
 ## Build and acceptance
 
@@ -72,7 +72,7 @@ For Fedora 44 on Intel or AMD 64-bit PCs, the desktop workflow builds an RPM and
 docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY --platform linux/amd64 -f packaging/Dockerfile.fedora --output type=local,dest=dist .
 ```
 
-On Fedora, open a terminal in the folder containing the GitHub download and run `sudo dnf install ./vaim-1.0.0.beta.5-1.fc44.x86_64.rpm` for beta.5. Then run `vaim --version` or open **VAIM** from the applications menu.
+On Fedora, open a terminal in the folder containing the GitHub download and run `sudo dnf install ./vaim-1.0.0.beta.6-1.fc44.x86_64.rpm` for beta.6. Then run `vaim --version` or open **VAIM** from the applications menu.
 
 For cross-platform acceptance, pair Mac with Windows, Windows with Linux, and Linux with Mac on separate networks. Exchange invites, move a buddy to a group, and send formatted IMs in both directions. Set a one-time away message with a distinctive color, check it in **Get Info**, and send two IMs to verify a single reply in that color. Try a saved message, edit it while away, and check the updated text on the other computer. Delete the saved copy and verify the message stays active until you click **I’m Back**. Sleep and reconnect one machine with a draft open, retry an unconfirmed IM, and check for duplicate transcript lines and repeated arrival sounds. Sign off and reopen both clients to check that buddies persist and transcripts clear. Test blocking from the buddy context menu. Have a former AIM user try these actions without a walkthrough, and have a first-time user try the invitation flow.
 

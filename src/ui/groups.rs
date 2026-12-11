@@ -100,19 +100,20 @@ impl App {
 
     pub(super) fn copy_invite_button(&self, ui: &mut Ui) {
         let button = ui.add_enabled(self.me.is_some(), Button::new("Copy My Invite"));
+        let Some(card) = &self.me else { return };
         let feedback = button.id.with("copied");
         let now = ui.input(|input| input.time);
         if button.clicked() {
-            if let Some(card) = &self.me {
-                ui.ctx().copy_text(card.invite());
-                ui.data_mut(|data| data.insert_temp(feedback, now));
-            }
+            ui.ctx().copy_text(card.invite());
+            ui.data_mut(|data| data.insert_temp(feedback, now + 3.));
         }
-        if self.me.is_some()
-            && ui.data(|data| data.get_temp::<f64>(feedback))
-                .is_some_and(|time| now - time < 3.)
+        if let Some(until) = ui
+            .data(|data| data.get_temp::<f64>(feedback))
+            .filter(|until| *until > now)
         {
             ui.small("Invite copied");
+            ui.ctx()
+                .request_repaint_after_for(Duration::from_secs_f64(until - now), ViewportId::ROOT);
         }
     }
 
@@ -235,6 +236,57 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copy_invite_feedback_expires_while_idle() {
+        let mut app = App::new(PathBuf::new(), Settings::default());
+        app.me = Some(app.prefs.identity.card(String::new(), "Seanald".into()));
+        let ctx = Context::default();
+        let render = |time, events| {
+            ctx.run(
+                RawInput {
+                    time: Some(time),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    CentralPanel::default().show(ctx, |ui| app.copy_invite_button(ui));
+                },
+            )
+        };
+        let label = |out: &FullOutput, name: &str| {
+            out.shapes.iter().find_map(|shape| match &shape.shape {
+                Shape::Text(text) if text.galley.text() == name => {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+        };
+        let pos = label(&render(0., vec![]), "Copy My Invite")
+            .unwrap()
+            .center();
+        for pressed in [true, false] {
+            render(
+                1.,
+                vec![
+                    eframe::egui::Event::PointerMoved(pos),
+                    eframe::egui::Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    },
+                ],
+            );
+        }
+        render(1.1, vec![eframe::egui::Event::PointerGone]);
+        render(2., vec![]);
+        let visible = render(3.5, vec![]);
+        assert!(label(&visible, "Invite copied").is_some());
+        let delay = visible.viewport_output[&ViewportId::ROOT].repaint_delay;
+        assert!((Duration::from_millis(450)..=Duration::from_millis(500)).contains(&delay));
+        assert!(label(&render(4., vec![]), "Invite copied").is_none());
+    }
 
     #[test]
     fn empty_groups_persist_and_move_stays_with_the_original_buddy() -> Result<()> {

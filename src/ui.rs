@@ -1,32 +1,34 @@
 mod about;
 mod auth;
 mod away;
-mod groups;
-mod updates;
 mod buddy_icons;
+mod groups;
 #[cfg(test)]
 mod invite_retry_tests;
+mod updates;
 use crate::model::Style;
 use crate::vault::Vault;
 use crate::{
     classic::*,
     icon_transfer::{self, IconTransfers},
     model::*,
-    network::{Event, Link},
+    network::{Event, Link, PRESENCE_INTERVAL},
 };
 use auth::{Form, Page};
 use away::AwayDraft;
-use groups::GroupForm;
 use buddy_icons::{IconTextures, ProfileDraft};
 use eframe::egui::*;
+use groups::GroupForm;
 use std::{
     collections::{BTreeMap, BTreeSet, VecDeque},
     path::PathBuf,
     time::{Duration, Instant},
 };
 
-const PRESENCE_INTERVAL: Duration = Duration::from_secs(15);
 const INVITE_RETRY_INTERVAL: Duration = Duration::from_secs(60);
+const PRESENCE_TIMEOUT: Duration = Duration::from_secs(65);
+const DELIVERY_TIMEOUT: Duration = Duration::from_secs(30);
+const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 
 struct Live {
     seen: Instant,
@@ -45,7 +47,7 @@ enum Delivery {
 impl Delivery {
     fn current(self, now: Instant) -> Self {
         match self {
-            Self::Sending(start) if now.duration_since(start) >= Duration::from_secs(30) => {
+            Self::Sending(start) if now.duration_since(start) >= DELIVERY_TIMEOUT => {
                 Self::Unconfirmed
             }
             other => other,
@@ -180,7 +182,7 @@ impl App {
             );
             self.prefs.add(card, group, true).unwrap();
         }
-        self.start();
+        self.start(None);
     }
     fn start_preview(&mut self) {
         self.status = "Local demo".into();
@@ -227,7 +229,7 @@ impl App {
             self.issue = format!("Could not save your settings: {e}");
         }
     }
-    fn start(&mut self) {
+    fn start(&mut self, ctx: Option<&Context>) {
         self.prefs.name = self.prefs.name.trim().into();
         if self.prefs.name.is_empty() || self.prefs.name.len() > 64 {
             self.issue = "Choose a screen name of 1–64 bytes.".into();
@@ -249,6 +251,7 @@ impl App {
             self.prefs.identity.clone(),
             self.prefs.name.clone(),
             self.prefs.address_owner.clone(),
+            ctx.cloned(),
         ));
     }
     fn stop(&mut self) {
@@ -392,10 +395,33 @@ impl App {
                 Event::Incoming(p) => self.receive(p),
             }
         }
-        self.update_buddy_timers(Instant::now());
+        let now = Instant::now();
+        self.update_buddy_timers(now);
+        let previous_live_count = self.live.len();
         self.live
-            .retain(|_, l| l.seen.elapsed() < Duration::from_secs(65));
-        self.icon_transfers.retain(|id| self.live.contains_key(id));
+            .retain(|_, l| now.duration_since(l.seen) < PRESENCE_TIMEOUT);
+        if self.live.len() != previous_live_count {
+            self.icon_transfers.retain(|id| self.live.contains_key(id));
+        }
+    }
+    fn next_buddy_deadline(&self) -> Option<Instant> {
+        if self.demo || self.me.is_none() {
+            return None;
+        }
+        let ping = self
+            .prefs
+            .buddies
+            .values()
+            .any(|buddy| buddy.accepted)
+            .then_some(self.next_ping);
+        ping.into_iter()
+            .chain(self.invite_retries.front().map(|(due, _)| *due))
+            .chain(
+                self.live
+                    .values()
+                    .map(|buddy| buddy.seen + PRESENCE_TIMEOUT),
+            )
+            .min()
     }
     fn reset_buddy_timers(&mut self, now: Instant) {
         self.next_ping = now;
@@ -632,7 +658,9 @@ impl App {
                 return Ok(());
             };
             self.prefs.blocked.insert(id.into());
-            self.prefs.blocked_names.insert(id.into(), card.name.clone());
+            self.prefs
+                .blocked_names
+                .insert(id.into(), card.name.clone());
         }
         if let Err(error) = self.save_profile() {
             if action == BuddyAction::Block {
@@ -732,6 +760,7 @@ impl App {
                 }
                 if !self.demo && ui.button("Check for updates…").clicked() {
                     self.updates.check_now();
+                    ui.ctx().request_repaint_of(ViewportId::ROOT);
                     ui.close();
                 }
                 if ui.button("About VAIM…").clicked() {
@@ -833,7 +862,7 @@ impl App {
                     }
                 }
                 for (g, mut rows) in groups {
-                    rows.sort_by_key(|r| r.1.to_lowercase());
+                    rows.sort_by_cached_key(|r| r.1.to_lowercase());
                     let online = rows.iter().filter(|r| self.live.contains_key(&r.0)).count();
                     CollapsingHeader::new(
                         RichText::new(format!("{g} ({online}/{})", rows.len()))
@@ -1096,6 +1125,8 @@ impl App {
         );
     }
     fn windows(&mut self, ctx: &Context) {
+        let now = Instant::now();
+        let mut first_unconfirmed_at: Option<Instant> = None;
         let ids: Vec<_> = self
             .chats
             .iter()
@@ -1207,9 +1238,14 @@ impl App {
                                                 }),
                                             );
                                             ui.label(styled(&l.note.text, &l.note.style));
-                                            let delivery = l.delivery.current(Instant::now());
-                                            if l.mine && matches!(delivery, Delivery::Sending(_)) {
+                                            let delivery = l.delivery.current(now);
+                                            if let Delivery::Sending(start) = delivery {
                                                 ui.small("Sending…");
+                                                let due = start + DELIVERY_TIMEOUT;
+                                                first_unconfirmed_at = Some(
+                                                    first_unconfirmed_at
+                                                        .map_or(due, |first| first.min(due)),
+                                                );
                                             }
                                             if l.mine && delivery == Delivery::Delivered {
                                                 delivery_check(ui);
@@ -1238,10 +1274,15 @@ impl App {
             }
             if let Some(n) = retry {
                 self.retry(&id, n);
+                ctx.request_repaint();
             }
             if let Some(t) = outgoing {
                 self.post(&id, t);
+                ctx.request_repaint();
             }
+        }
+        if let Some(due) = first_unconfirmed_at {
+            ctx.request_repaint_after(due.saturating_duration_since(Instant::now()));
         }
         self.icon_textures.finish_pass();
     }
@@ -1319,12 +1360,11 @@ impl eframe::App for App {
         }
         if self
             .closing
-            .is_some_and(|t| self.link.is_none() || t.elapsed() > Duration::from_secs(5))
+            .is_some_and(|t| self.link.is_none() || t.elapsed() >= SHUTDOWN_TIMEOUT)
         {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
 
-        ctx.request_repaint_after(Duration::from_millis(200));
         let title = if self.locked {
             "VAIM — Locked".into()
         } else if self.signed {
@@ -1339,6 +1379,7 @@ impl eframe::App for App {
         if !self.demo && self.closing.is_none() && self.updates.panel(ctx) {
             self.stop();
             self.closing = Some(Instant::now());
+            ctx.request_repaint();
         }
         CentralPanel::default().show(ctx, |ui| {
             if !self.demo && (!self.signed || self.locked || self.auth.page != Page::Unlock) {
@@ -1366,7 +1407,7 @@ impl eframe::App for App {
                     .clicked()
                     || (enter && self.link.is_none())
                 {
-                    self.start();
+                    self.start(Some(ctx));
                 }
                 ui.add_space(12.);
                 ui.small(if self.link.is_some() {
@@ -1387,12 +1428,38 @@ impl eframe::App for App {
             // Discard editor undo histories along with the signed-off session.
             ctx.data_mut(|data| data.clear());
         }
+        if let Some(deadline) = self
+            .closing
+            .map(|started| started + SHUTDOWN_TIMEOUT)
+            .or_else(|| self.next_buddy_deadline())
+        {
+            ctx.request_repaint_after(deadline.saturating_duration_since(Instant::now()));
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn idle_demo_buddy_list_does_not_poll_for_repaints() {
+        let mut app = App::new(PathBuf::new(), Settings::default());
+        app.preview();
+        let ctx = Context::default();
+        crate::classic::theme(&ctx);
+        let mut frame = eframe::Frame::_new_kittest();
+        let mut delay = Duration::ZERO;
+        for second in 0..6 {
+            let input = RawInput {
+                time: Some(f64::from(second)),
+                ..Default::default()
+            };
+            let output = ctx.run(input, |ctx| eframe::App::update(&mut app, ctx, &mut frame));
+            delay = output.viewport_output[&ViewportId::ROOT].repaint_delay;
+        }
+        assert_eq!(delay, Duration::MAX);
+    }
+
     #[test]
     fn fresh_demo_opens_profile_info_and_im_from_the_main_update() {
         let dir = tempfile::tempdir().unwrap();
@@ -1555,6 +1622,7 @@ mod tests {
                 app.path.parent().unwrap().into(),
                 app.prefs.identity.clone(),
                 "Exchange test".into(),
+                None,
                 None,
             ));
         }

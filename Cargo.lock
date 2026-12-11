@@ -5226,7 +5226,7 @@ dependencies = [
 
 [[package]]
 name = "vaim"
-version = "1.0.0-beta.5"
+version = "1.0.0-beta.6"
 dependencies = [
  "anyhow",
  "argon2",

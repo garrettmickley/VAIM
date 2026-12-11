@@ -1,10 +1,14 @@
 # VAIM changelog
 
-## Unreleased
+## 1.0.0-beta.6 — December 11, 2026
+
+Idle windows now redraw when something changes. Incoming IMs and update notices wake the app immediately. VAIM also does less work to refresh the Veilid peer count and look up buddy routes, and it spaces out retries if it can’t publish its own route. If a connection stalls, outdated presence checks expire so they don’t pile up ahead of your next IM.
 
 **My VAIM → About VAIM…** shows the installed version and links to GitHub, the user guide, support, Garrett Mickley’s website, and the MIT License. The Buddy List now keeps the Veilid peer count visible after sign-on, using the existing connection refresh.
 
 VAIM uses the gold envelope from its sign-on banner for the desktop app and its windows on macOS, Windows, and Linux. This replaces the lowercase “e” in the Mac Dock.
+
+Create and manage your own groups in **List Setup**. Empty groups stay on your list, and deleting a group moves its members to **Buddies**. You can also delete a saved away message and continue working in the Away Message window.
 
 You can copy your first invite directly from an empty Buddy List. When you add someone, their row shows whose acceptance you’re waiting for.
 

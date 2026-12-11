@@ -156,7 +156,7 @@ impl App {
         };
         let ready = self.link.is_none() || self.signed;
         if ui.add_enabled(ready, Button::new(label)).clicked() || (ready && enter) {
-            if let Err(e) = self.auth_submit() {
+            if let Err(e) = self.auth_submit(ui.ctx()) {
                 self.issue = e.to_string();
             }
         }
@@ -180,7 +180,7 @@ impl App {
             ui.label(&self.issue);
         }
     }
-    fn auth_submit(&mut self) -> Result<()> {
+    fn auth_submit(&mut self, ctx: &Context) -> Result<()> {
         let page = self.auth.page;
         if matches!(page, Page::Setup | Page::Recover | Page::Change) {
             ensure!(
@@ -273,7 +273,7 @@ impl App {
         self.locked = false;
         self.issue.clear();
         if !self.signed {
-            self.start();
+            self.start(Some(ctx));
         }
         Ok(())
     }
@@ -350,10 +350,10 @@ mod tests {
             assert!(!shapes.contains(private));
         }
         a.auth.password = Zeroizing::new("wrong".into());
-        assert!(a.auth_submit().is_err());
+        assert!(a.auth_submit(&ctx).is_err());
         assert!(a.locked);
         a.auth.password = Zeroizing::new("initial password".into());
-        a.auth_submit()?;
+        a.auth_submit(&ctx)?;
         assert!(!a.locked);
         assert!(a
             .chats
@@ -374,12 +374,13 @@ mod tests {
         let old = serde_json::to_vec(&s)?;
         std::fs::write(&path, &old)?;
         let mut a = App::from_profile(path.clone(), crate::vault::inspect(&path)?);
+        let ctx = Context::default();
         a.auth.password = Zeroizing::new("strong test password".into());
-        assert!(a.auth_submit().is_err());
+        assert!(a.auth_submit(&ctx).is_err());
         a.auth.confirmation = a.auth.password.clone();
-        a.auth_submit()?;
+        a.auth_submit(&ctx)?;
         assert!(matches!(a.auth.page, Page::SaveKey));
-        assert!(a.auth_submit().is_err());
+        assert!(a.auth_submit(&ctx).is_err());
         drop(a);
         assert_eq!(std::fs::read(path)?, old);
         Ok(())

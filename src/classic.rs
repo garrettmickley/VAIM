@@ -200,7 +200,7 @@ pub fn unread_envelope(ui: &mut Ui) {
         ui.painter(),
         rect,
         Color32::from_rgb(255, 213, 91),
-        Stroke::new(1., NAVY),
+        Stroke::new(1.0_f32, NAVY),
     );
     response.widget_info(|| WidgetInfo::labeled(WidgetType::Label, ui.is_enabled(), "Unread IM"));
     response.on_hover_text("Unread IM");
@@ -210,7 +210,7 @@ pub fn delivery_check(ui: &mut Ui) {
     let (rect, response) = ui.allocate_exact_size(vec2(12., 12.), Sense::hover());
     let center = rect.center();
     let bend = center + vec2(-1., 3.);
-    let stroke = Stroke::new(1.5, ui.visuals().text_color());
+    let stroke = Stroke::new(1.5_f32, ui.visuals().text_color());
     let painter = ui.painter();
     painter.line_segment([center + vec2(-4., 0.), bend], stroke);
     painter.line_segment([bend, center + vec2(4., -3.)], stroke);
