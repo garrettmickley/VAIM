@@ -4,10 +4,12 @@ COPY --from=toolchain /usr/local/rustup /usr/local/rustup
 COPY --from=toolchain /usr/local/cargo/bin /usr/local/cargo/bin
 ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates build-essential cmake pkg-config libclang-dev libssl-dev libasound2-dev libdbus-1-dev libudev-dev libxkbcommon-dev && rm -rf /var/lib/apt/lists/*
+ARG VAIM_UPDATE_FEED
+ARG VAIM_UPDATE_PUBLIC_KEY
 WORKDIR /work
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
-COPY packaging/linux.sh ./packaging/linux.sh
+COPY packaging/linux.sh packaging/org.vaim.desktop ./packaging/
 RUN cargo test --locked --release -j 3 && cargo build --release --locked -j 3 && sh packaging/linux.sh
 FROM scratch AS package
 COPY --from=builder /work/dist/*.deb /

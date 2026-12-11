@@ -1,0 +1,71 @@
+name: Announce VAIM release
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      VAIM_RELEASE_KEY:
+        required: true
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag to announce
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: publish-update-feed
+  cancel-in-progress: false
+jobs:
+  announce:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download published packages
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          test "$(gh release view "$TAG" --json isDraft -q .isDraft)" = false
+          gh release download "$TAG" --dir "$RUNNER_TEMP/packages"
+      - name: Sign packages and publish the notice
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          RELEASE_KEY: ${{ secrets.VAIM_RELEASE_KEY }}
+          EXPECTED_KEY: ${{ vars.VAIM_UPDATE_PUBLIC_KEY }}
+        run: |
+          set -eu
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$RELEASE_KEY" > "$key"
+          test -n "$EXPECTED_KEY"
+          test "$(python3 packaging/update-feed.py --key "$key" --public-key)" = "$EXPECTED_KEY"
+          version=${TAG#v}
+          rpm_version=${version/-/\~}
+          targets=(macos-aarch64 macos-x86_64 windows-x86_64 ubuntu-24.04-aarch64 ubuntu-24.04-x86_64 fedora-44-x86_64)
+          files=(VAIM-macOS-arm64.zip VAIM-macOS-x86_64.zip VAIM-Windows-Setup.exe VAIM-linux-arm64.deb VAIM-linux-amd64.deb "vaim-${rpm_version}-1.fc44.x86_64.rpm")
+          args=()
+          for i in "${!targets[@]}"; do
+            file=${files[i]}
+            path="$RUNNER_TEMP/packages/$file"
+            if [[ -f "$path" ]]; then
+              args+=(--package "${targets[i]}" "$path" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$file")
+            fi
+          done
+          python3 packaging/update-feed.py --key "$key" --version "$version" --output latest.json "${args[@]}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add latest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Offer VAIM $version to installed clients"
+            git push origin HEAD:main
+          fi

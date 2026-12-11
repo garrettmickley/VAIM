@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=VAIM
+Comment=Veilid Analog Instant Messenger
+Exec=vaim
+Terminal=false
+Categories=Network;InstantMessaging;

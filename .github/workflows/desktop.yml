@@ -1,11 +1,14 @@
 name: Desktop beta
 on: [push, pull_request, workflow_dispatch]
+env:
+  VAIM_UPDATE_FEED: https://raw.githubusercontent.com/garrettmickley/VAIM/main/latest.json
+  VAIM_UPDATE_PUBLIC_KEY: ${{ vars.VAIM_UPDATE_PUBLIC_KEY }}
 jobs:
   native:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2022]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-2022]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -24,9 +27,63 @@ jobs:
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows.iss'
       - uses: actions/upload-artifact@v4
         with:
-          name: VAIM-${{ runner.os }}
+          name: VAIM-${{ matrix.os }}
           path: |
             dist/*.zip
             dist/*.deb
             dist/*.exe
           if-no-files-found: error
+
+  fedora:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and install-check the Fedora 44 x86-64 RPM
+        run: docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY --platform linux/amd64 -f packaging/Dockerfile.fedora --output type=local,dest=dist .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VAIM-fedora-44-x86_64
+          path: dist/vaim-*.fc44.x86_64.rpm
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [native, fedora]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: VAIM-*
+          path: dist
+          merge-multiple: true
+      - name: Publish tested desktop packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(awk -F'"' '/^version = / {print $2; exit}' Cargo.toml)
+          test "$GITHUB_REF_NAME" = "v$version"
+          test -n "$VAIM_UPDATE_FEED" && test -n "$VAIM_UPDATE_PUBLIC_KEY" || { echo "Configure the update feed and public key before releasing."; exit 1; }
+          assets=(dist/VAIM-macOS-{arm64,x86_64}.zip dist/VAIM-Windows-Setup.exe dist/VAIM-linux-{amd64,arm64}.deb)
+          rpm_version=$(printf '%s' "$version" | sed 's/-/~/')
+          assets+=("dist/vaim-${rpm_version}-1.fc44.x86_64.rpm")
+          for asset in "${assets[@]}"; do test -s "$asset"; done
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "VAIM $version" --generate-notes "${assets[@]}"
+          if [[ "$version" == *-* ]]; then
+            gh release edit "$GITHUB_REF_NAME" --prerelease --draft=false
+          else
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+          fi
+
+  announce:
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/update-feed.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      VAIM_RELEASE_KEY: ${{ secrets.VAIM_RELEASE_KEY }}

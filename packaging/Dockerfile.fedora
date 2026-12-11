@@ -1,0 +1,33 @@
+FROM rust:1.97-bookworm AS toolchain
+FROM fedora:44 AS builder
+RUN test "$(uname -m)" = x86_64 && \
+    dnf install -y gcc-c++ make cmake pkgconf-pkg-config clang-libs openssl-devel \
+      alsa-lib-devel dbus-devel systemd-devel libxkbcommon-devel rpm-build redhat-rpm-config && \
+    dnf clean all
+COPY --from=toolchain /usr/local/rustup /usr/local/rustup
+COPY --from=toolchain /usr/local/cargo/bin /usr/local/cargo/bin
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
+ARG VAIM_UPDATE_FEED
+ARG VAIM_UPDATE_PUBLIC_KEY
+WORKDIR /work
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
+RUN cargo build --release --locked -j 3
+COPY LICENSE packaging/org.vaim.desktop packaging/vaim.spec ./
+RUN set -eu; \
+    version=$(./target/release/vaim --version | cut -d' ' -f2); \
+    rpm_version=$(printf '%s' "$version" | sed 's/-/~/'); \
+    install -d /work/rpmbuild/SOURCES; \
+    install -m755 target/release/vaim /work/rpmbuild/SOURCES/; \
+    install -m644 LICENSE org.vaim.desktop /work/rpmbuild/SOURCES/; \
+    rpmbuild -bb --define '_topdir /work/rpmbuild' --define "vaim_version $rpm_version" vaim.spec
+
+FROM fedora:44 AS verify
+COPY --from=builder /work/rpmbuild/RPMS/x86_64/vaim-*.rpm /out/
+RUN dnf install -y /out/vaim-*.rpm && \
+    test "$(rpm -q --qf '%{ARCH}' vaim)" = x86_64 && \
+    test "$(vaim --version)" = "VAIM $(rpm -q --qf '%{VERSION}' vaim | tr '~' '-')" && \
+    test -f /usr/share/applications/org.vaim.desktop
+
+FROM scratch
+COPY --from=verify /out/ /

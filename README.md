@@ -1,12 +1,22 @@
 # VAIM
 
-Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. The current development version is **1.0.0-beta.5**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
+Veilid Analog Instant Messenger is a Rust desktop messenger modeled on AIM 5.9 for Windows. This checkout builds **1.0.0-beta.5**. Sign on, keep a narrow Buddy List beside your other windows, and double-click a friend to open a separate IM. VAIM uses its own network identities, invite format, artwork, and sounds.
 
 For help installing VAIM, adding your first buddy, and using the desktop app, start with the [VAIM user guide](docs/user-guide.md).
 
 See the [changelog](CHANGELOG.md) for changes in each beta.
 
 The sign-on window shows the installed version. From a terminal, run `vaim --version` to check it without opening a profile.
+
+## Download and update
+
+Current testers receive a one-time installer or ZIP via the usual beta link. After installing a build with the updater, VAIM checks for a release at startup and hourly while it is open. Choose **Update and restart** in the notification or **Later** to keep chatting. **My VAIM → Check for updates…** checks immediately. Your usual password reopens your profile after the restart. Open conversations end when VAIM quits.
+
+Maintainers can [configure the update feed and publish a signed release](docs/updates.md).
+
+## Contributing
+
+VAIM was created by Garrett Mickley and is licensed under the [MIT License](LICENSE). Issues and pull requests are welcome. For a bug report, include your OS, VAIM version, and steps to reproduce. Run `cargo test --locked` before submitting code.
 
 ## Try it
 
@@ -40,7 +50,17 @@ To check system locking on a desktop, sign on with a test profile, set an away m
 
 To check removal, narrow the Buddy List window and open **Remove Buddy…** from **List Setup**. Cancel and check that the buddy’s open draft is still there. Repeat from **People**, then close the confirmation window. Finally, right-click the buddy, choose **Remove Buddy…**, select a different name in the Buddy List, and confirm. Only the named buddy and their IM should disappear. Sign off and back on, then add them again using their original invite.
 
-The desktop workflow builds a macOS app archive, a per-user Windows installer, and an Ubuntu 24.04 Debian package on native runners. For a local macOS release build, run `cargo build --release --locked` followed by `sh packaging/macos.sh`. Packages appear in `dist`. macOS packages use ad hoc signing. With a running Docker engine, `docker build -f packaging/Dockerfile.linux --output type=local,dest=dist .` builds the Ubuntu package for the engine’s architecture. `docker build -f packaging/Dockerfile.windows --output type=local,dest=dist .` produces `dist/VAIM-Windows-x64.zip` with the portable executable. The native Windows workflow produces the installer.
+To publish a beta, commit the version and changelog on main, then push the matching tag (for this version, `git tag v1.0.0-beta.5` followed by `git push origin v1.0.0-beta.5`). After all platform jobs pass, the workflow uploads the packages to a GitHub prerelease.
+
+The desktop workflow builds a macOS app archive, a per-user Windows installer, and an Ubuntu 24.04 Debian package on native runners. For a local macOS release build, run `cargo build --release --locked` followed by `sh packaging/macos.sh`. Packages appear in `dist`. macOS packages use ad hoc signing. With a running Docker engine, `docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY -f packaging/Dockerfile.linux --output type=local,dest=dist .` builds the Ubuntu package for the engine’s architecture. `docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY -f packaging/Dockerfile.windows --output type=local,dest=dist .` produces `dist/VAIM-Windows-x64.zip` with the portable executable. The native Windows workflow produces the installer.
+
+For Fedora 44 on Intel or AMD 64-bit PCs, the desktop workflow builds an RPM and checks that it installs and reports its version in a fresh Fedora 44 container. To build the same RPM locally from the project root, run:
+
+```sh
+docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY --platform linux/amd64 -f packaging/Dockerfile.fedora --output type=local,dest=dist .
+```
+
+On Fedora, open a terminal in the folder containing the downloaded RPM and run `sudo dnf install ./vaim-1.0.0~beta.5-1.fc44.x86_64.rpm` for beta.5. Then run `vaim --version` or open **VAIM** from the applications menu.
 
 For cross-platform acceptance, pair Mac with Windows, Windows with Linux, and Linux with Mac on separate networks. Exchange invites, move a buddy to a group, and send formatted IMs in both directions. Set a one-time away message with a distinctive color, check it in **Get Info**, and send two IMs to verify a single reply in that color. Try a saved message, edit it while away, and check the updated text on the other computer. Delete the saved copy and verify the message stays active until you click **I’m Back**. Sleep and reconnect one machine with a draft open, retry an unconfirmed IM, and check for duplicate transcript lines and repeated arrival sounds. Sign off and reopen both clients to check that buddies persist and transcripts clear. Test blocking from the buddy context menu. Have a former AIM user try these actions without a walkthrough, and have a first-time user try the invitation flow.
 

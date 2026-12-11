@@ -15,3 +15,12 @@ UninstallDisplayIcon={app}\vaim.exe
 Source: "..\target\release\vaim.exe"; DestDir: "{app}"
 [Icons]
 Name: "{userprograms}\VAIM"; Filename: "{app}\vaim.exe"
+
+[Run]
+Filename: "{app}\vaim.exe"; Flags: nowait; Check: IsInAppUpdate
+
+[Code]
+function IsInAppUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:VAIMUPDATE|0}') = '1';
+end;

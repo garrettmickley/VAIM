@@ -1,5 +1,6 @@
 mod auth;
 mod away;
+mod updates;
 mod buddy_icons;
 #[cfg(test)]
 mod invite_retry_tests;
@@ -70,6 +71,7 @@ enum Dialog {
     Blocked,
 }
 pub struct App {
+    updates: updates::Updates,
     path: PathBuf,
     prefs: Settings,
     profile_draft: Option<ProfileDraft>,
@@ -108,6 +110,7 @@ pub struct App {
 impl App {
     pub fn new(path: PathBuf, prefs: Settings) -> Self {
         Self {
+            updates: Default::default(),
             path,
             prefs,
             profile_draft: None,
@@ -631,7 +634,7 @@ impl App {
         }
     }
     fn list(&mut self, ui: &mut Ui) {
-        menu::bar(ui, |ui| {
+        MenuBar::new().ui(ui, |ui| {
             ui.menu_button("My VAIM", |ui| {
                 for (title, d) in [
                     ("Edit Profile…", Dialog::Profile),
@@ -647,12 +650,12 @@ impl App {
                             }
                         }
                         self.dialog = Some(d);
-                        ui.close_menu();
+                        ui.close();
                     }
                 }
                 if !self.demo {
                     if ui.button("Back Up Profile…").clicked() {
-                        ui.close_menu();
+                        ui.close();
                         if self.prefs.address_owner.is_none() {
                             self.issue = "Wait for VAIM to come online once before making your first backup.".into();
                         } else if let Some(path) = rfd::FileDialog::new()
@@ -670,19 +673,23 @@ impl App {
                     }
                     if ui.button("Lock VAIM").clicked() {
                         self.lock_session();
-                        ui.close_menu();
+                        ui.close();
                     }
                     if ui.button("Change Password…").clicked() {
                         self.auth.page = Page::Change;
-                        ui.close_menu();
+                        ui.close();
                     }
                 }
                 if ui.checkbox(&mut self.prefs.muted, "Mute sounds").changed() {
                     self.persist();
                 }
+                if !self.demo && ui.button("Check for updates…").clicked() {
+                    self.updates.check_now();
+                    ui.close();
+                }
                 if ui.button("Sign Off").clicked() {
                     self.stop();
-                    ui.close_menu();
+                    ui.close();
                 }
             });
             ui.menu_button("People", |ui| {
@@ -700,7 +707,7 @@ impl App {
                         .clicked()
                     {
                         self.dialog = Some(d);
-                        ui.close_menu();
+                        ui.close();
                     }
                 }
             });
@@ -802,23 +809,23 @@ impl App {
                                 self.selected = id.clone();
                                 if ui.button("Send IM").clicked() {
                                     self.open_chat();
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if ui.button("Get Info").clicked() {
                                     self.dialog = Some(Dialog::Info);
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if ui.button("Move to Group…").clicked() {
                                     self.dialog = Some(Dialog::Group);
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if ui.button("Remove Buddy…").clicked() {
                                     self.dialog = Some(Dialog::Remove(id.clone()));
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if ui.button("Block Buddy").clicked() {
                                     self.block(&id);
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                             });
                         }
@@ -1077,7 +1084,7 @@ impl App {
                             ui.small("Your local transcript clears when you sign off.");
                         });
                     // The first pass measures the controls at their natural height.
-                    if controls.response.rect.bottom() > ctx.screen_rect().bottom() + 1. {
+                    if controls.response.rect.bottom() > ctx.content_rect().bottom() + 1. {
                         ctx.request_discard("Measuring the IM controls");
                     }
                     CentralPanel::default().show(ctx, |ui| {
@@ -1224,7 +1231,9 @@ impl eframe::App for App {
             }
         }
         self.poll();
-        if ctx.input(|i| i.viewport().close_requested())
+        if ctx.input(|i| i.viewport().close_requested()) && self.updates.installing {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+        } else if ctx.input(|i| i.viewport().close_requested())
             && self.link.is_some()
             && self.closing.is_none()
         {
@@ -1250,6 +1259,10 @@ impl eframe::App for App {
         if self.window_title != title {
             ctx.send_viewport_cmd(ViewportCommand::Title(title.clone()));
             self.window_title = title;
+        }
+        if !self.demo && self.closing.is_none() && self.updates.panel(ctx) {
+            self.stop();
+            self.closing = Some(Instant::now());
         }
         CentralPanel::default().show(ctx, |ui| {
             if !self.demo && (!self.signed || self.locked || self.auth.page != Page::Unlock) {

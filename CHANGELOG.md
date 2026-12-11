@@ -1,6 +1,8 @@
 # VAIM changelog
 
-## 1.0.0-beta.5 (in development)
+## 1.0.0-beta.5
+
+VAIM checks for new releases at startup and while open. Choose **Update and restart** to download and install a verified package, or **Later** to keep chatting. You can also choose **My VAIM → Check for updates…**.
 
 You can go away with a one-time message or save a favorite to use again. Saved away messages can be edited, renamed, or deleted. If you edit the one you’re using, your buddies see the update. Deleting its saved copy keeps your current message in effect until you change it or come back.
 

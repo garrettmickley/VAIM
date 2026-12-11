@@ -6,3 +6,7 @@
 !packaging
 !packaging/linux.sh
 !packaging/Dockerfile.linux
+!packaging/org.vaim.desktop
+!packaging/vaim.spec
+!packaging/Dockerfile.fedora
+!LICENSE

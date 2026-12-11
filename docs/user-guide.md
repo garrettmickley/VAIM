@@ -14,9 +14,13 @@ If macOS says it can’t verify the developer, first confirm you received the be
 
 ## Run VAIM on Windows
 
-On a Windows x64 PC, right-click `VAIM-Windows-x64.zip` in File Explorer and choose **Extract All**. Open the extracted folder and double-click **vaim.exe**. Choose a screen name and local password, save your recovery key, and finish setup. Once your status reads **Online**, you can invite a friend.
+On a Windows x64 PC, download and run `VAIM-Windows-Setup.exe` from your beta download link. If you already have a portable ZIP, right-click `VAIM-Windows-x64.zip` in File Explorer and choose **Extract All**. Open the extracted folder and double-click **vaim.exe**. Choose a screen name and local password, save your recovery key, and finish setup. Once your status reads **Online**, you can invite a friend.
 
-For Linux build instructions, see the [project README](../README.md).
+## Install on Ubuntu or update an existing copy
+
+Open your beta download link. On Ubuntu 24.04 run `dpkg --print-architecture` and download the matching .deb. From its download folder run `sudo apt install ./VAIM-linux-$(dpkg --print-architecture).deb`, then open VAIM from your applications menu.
+
+If your current copy predates the updater, quit VAIM and install the first update-enabled package from your tester link. Open it and sign on with your usual password. From then on, VAIM checks when it opens and once an hour while it is running. When a release is ready for your computer, choose **Update and restart** in VAIM. Choose **Later** to finish a conversation first. You can check again under **My VAIM → Check for updates…**. Linux may ask you to approve the system package installation.
 
 ## Add your first buddy
 

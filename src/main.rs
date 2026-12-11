@@ -6,6 +6,7 @@ mod model;
 mod network;
 mod session_lock;
 mod ui;
+mod updates;
 mod vault;
 use anyhow::{Context, Result};
 use eframe::egui;
@@ -62,5 +63,7 @@ fn main() -> Result<()> {
             Ok(Box::new(app))
         }),
     )
-    .map_err(|e| anyhow::anyhow!("{e}"))
+    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    drop(lock);
+    updates::restart()
 }
