@@ -8,7 +8,7 @@ If you want to come back and try VAIM with a friend, click **Star** at the top o
 
 ## Download VAIM
 
-[Download VAIM 1.0.0-beta.6](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames. For Ubuntu, choose the download ending in `-1.deb` to install the X11 keyboard library along with VAIM.
+[Download VAIM 1.0.0-beta.7](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.7) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames.
 
 ## Try the offline demo
 
@@ -20,7 +20,7 @@ The sign-on window shows the installed version. From a terminal, run `vaim --ver
 
 **My VAIM → About VAIM…** shows the installed version and links to the project, documentation, support, author, and license. The Buddy List also shows the number of Veilid peers your app can see while connecting and online.
 
-Beta.5 is the first release with in-app updates. If you have beta.5, use its update prompt to move to beta.6. For beta.4 or earlier, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
+Beta.5 is the first release with in-app updates. If you have beta.5 or beta.6, use the update prompt to install beta.7. For beta.4 or earlier, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
 
 For invite retries, delivery receipts, buddy removal, and saved away messages, see [what changed since beta.1](CHANGELOG.md). Maintainers can follow the [release and signing instructions](docs/updates.md).
 
@@ -34,11 +34,11 @@ VAIM uses the gold envelope from the sign-on banner as VAIM’s desktop icon. Lo
 
 Choose a screen name, create a local password, and save the offline recovery key. Returning users enter their password to sign on. Once the status reads **Online**, open **Add Buddy → Copy My Invite** and give the invite to a friend through a channel you already use. When they paste it into Add Buddy, their app sends you a request. Your name shows as **Pending** on their list until you accept. If you’re offline, their app retries about once a minute while connected. If you’re Away, you can accept the request from your Buddy List as usual.
 
-An empty Buddy List lets you choose **Copy My Invite** as soon as you’re online. Use **Add Buddy** if your friend shared their invite. After you add them, the Buddy List shows whose acceptance you’re waiting for.
+Only one of you needs to share an invite. Once you’re online, choose **Copy My Invite**, send it privately to your friend, and click **Accept** when their request appears. If your friend sent you an invite, paste it into **Add Buddy** while VAIM connects. Click **Add Buddy** in the dialog once you’re online. Stay signed on together while you wait for your friend to accept.
 
 Both people need to be signed on for live IMs. Press **Enter** or click **Send** to send a message. Use **My VAIM → Edit Profile** to set a buddy icon and formatted profile. Open **Away…** to write a one-time message or save a named favorite. You can edit or delete saved messages and use the same font, color, bold, and italic controls as in an IM.
 
-**Unreleased IM fixes.** In this checkout, you can open underlined web links in IMs, away messages, and buddy profiles. The taller typing area scrolls when your draft outgrows it. Drag the divider above the toolbar to resize it, and press **Shift+Enter** for a new line. Double-click a buddy to restore a minimized chat with your draft intact. These [IM changes](docs/user-guide.md#unreleased-im-fixes) aren’t in the beta.6 download.
+Click underlined web links in IMs, away messages, and buddy profiles. The taller typing area scrolls when your draft outgrows it. Drag the divider above the toolbar to resize it, and press **Shift+Enter** for a new line. Double-click a buddy to restore a minimized chat with your draft intact. See the [IM controls](docs/user-guide.md#links-long-messages-and-minimized-chats) for details.
 
 A bold screen name and an envelope identify buddies with unread IMs. Focusing a buddy’s conversation clears its envelope, even with sounds muted.
 
@@ -84,7 +84,7 @@ For Fedora 44 on Intel or AMD 64-bit PCs, the desktop workflow builds an RPM and
 docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY --platform linux/amd64 -f packaging/Dockerfile.fedora --output type=local,dest=dist .
 ```
 
-On Fedora, open a terminal in the folder containing the GitHub download and run `sudo dnf install ./vaim-1.0.0.beta.6-1.fc44.x86_64.rpm` for beta.6. Then run `vaim --version` or open **VAIM** from the applications menu.
+On Fedora, open a terminal in the folder containing the GitHub download and run `sudo dnf install ./vaim-1.0.0.beta.7-1.fc44.x86_64.rpm` for beta.7. Then run `vaim --version` or open **VAIM** from the applications menu.
 
 For cross-platform acceptance, pair Mac with Windows, Windows with Linux, and Linux with Mac on separate networks. Exchange invites, move a buddy to a group, and send formatted IMs in both directions. Set a one-time away message with a distinctive color, check it in **Get Info**, and send two IMs to verify a single reply in that color. Try a saved message, edit it while away, and check the updated text on the other computer. Delete the saved copy and verify the message stays active until you click **I’m Back**. Sleep and reconnect one machine with a draft open, retry an unconfirmed IM, and check for duplicate transcript lines and repeated arrival sounds. Sign off and reopen both clients to check that buddies persist and transcripts clear. Test blocking from the buddy context menu. Have a former AIM user try these actions without a walkthrough, and have a first-time user try the invitation flow.
 

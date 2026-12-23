@@ -1,6 +1,8 @@
 # VAIM changelog
 
-## Unreleased
+## 1.0.0-beta.7 — December 23, 2026
+
+If you’ve received an invite, you can paste it into **Add Buddy** while VAIM connects. The whole invite fits on one scrolling line, so the Add Buddy button stays in view. The Buddy List explains when to accept a request, that VAIM retries automatically, and how to start your first IM.
 
 Double-click a buddy on the **Online** tab to restore a minimized IM window with your conversation and draft intact. The **IM** button and **Send IM** in the right-click menu also bring back just the chat you chose.
 

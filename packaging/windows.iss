@@ -1,9 +1,9 @@
-#define VaimVersion "1.0.0-beta.6"
+#define VaimVersion "1.0.0-beta.7"
 
 [Setup]
 AppName=VAIM
 AppVersion={#VaimVersion}
-VersionInfoVersion=1.0.0.6
+VersionInfoVersion=1.0.0.7
 VersionInfoTextVersion={#VaimVersion}
 VersionInfoProductTextVersion={#VaimVersion}
 DefaultDirName={localappdata}\Programs\VAIM

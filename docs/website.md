@@ -30,12 +30,12 @@ VAIM also signs each message with your Ed25519 key and encrypts the signed packe
 
 ## Download the beta
 
-VAIM 1.0.0-beta.6 is available for macOS (Apple Silicon and Intel), Windows x64, Ubuntu 24.04 (AMD64 and ARM64), and Fedora 44 x86-64. Pick the package for your computer on the [beta.6 download page](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6).
+VAIM 1.0.0-beta.7 is available for macOS (Apple Silicon and Intel), Windows x64, Ubuntu 24.04 (AMD64 and ARM64), and Fedora 44 x86-64. Pick the package for your computer on the [beta.7 download page](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.7).
 
-If you have beta.5, VAIM can offer beta.6 when you open the app. You can also choose **My VAIM → Check for updates…**. If you have beta.4 or earlier, quit VAIM, install the current package, and sign back in with your usual password. Choose **Later** if you’re still talking to someone.
+If you have beta.5 or beta.6, VAIM can offer beta.7 when you open the app. You can also choose **My VAIM → Check for updates…**. If you have beta.4 or earlier, quit VAIM, install the current package, and sign back in with your usual password. Choose **Later** if you’re still talking to someone.
 
-## In development
+## What’s new in beta.7
 
-I’ve made three changes to IMs since beta.6. They’re in the source code and haven’t shipped yet.
+You can paste an invite into **Add Buddy** while VAIM connects. The invite stays on one line so you can still see the button when you’re ready to send the request.
 
 If Seanald sends you a link to a song, you can click it right in the conversation. The typing area is taller, you can drag the divider to make more room, and a scrollbar appears when you need it. If you minimize the chat halfway through your reply, double-click Seanald’s name to bring it back with your draft right where you left it.

@@ -1,21 +1,21 @@
 # Getting started with VAIM
 
-This guide covers VAIM **1.0.0-beta.6**. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
+This guide covers VAIM **1.0.0-beta.7**. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
 
 ## Choose your download
 
-Get the package for your computer from the [beta.6 release](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.6). If you received a tester Drive link, the beta.6 folder contains the six current packages listed below.
+Get the package for your computer from the [beta.7 release](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.7). If you received a tester Drive link, the beta.7 folder contains the six current packages listed below.
 
 | Computer | Filename |
 | --- | --- |
 | Mac with an Apple M-series chip | `VAIM-macOS-arm64.zip` |
 | Mac with an Intel processor | `VAIM-macOS-x86_64.zip` |
 | Windows x64 | `VAIM-Windows-Setup.exe` |
-| Ubuntu 24.04 on Intel or AMD x86-64 | `VAIM-linux-amd64-1.deb` |
-| Ubuntu 24.04 on ARM64 | `VAIM-linux-arm64-1.deb` |
-| Fedora 44 on Intel or AMD x86-64 | `vaim-1.0.0.beta.6-1.fc44.x86_64.rpm` |
+| Ubuntu 24.04 on Intel or AMD x86-64 | `VAIM-linux-amd64.deb` |
+| Ubuntu 24.04 on ARM64 | `VAIM-linux-arm64.deb` |
+| Fedora 44 on Intel or AMD x86-64 | `vaim-1.0.0.beta.7-1.fc44.x86_64.rpm` |
 
-If you already have beta.5, you can install beta.6 from its update prompt. Finish your chats before restarting. If you’re installing a package yourself, quit VAIM first. Your Buddy List and settings stay in your profile. Reopen VAIM and sign on with your usual password.
+If you already have beta.5 or beta.6, you can install beta.7 from its update prompt. Finish your chats before restarting. If you’re installing a package yourself, quit VAIM first. Your Buddy List and settings stay in your profile. Reopen VAIM and sign on with your usual password.
 
 Look for the gold envelope with blue motion lines on a navy background to reopen VAIM from the Dock, taskbar, or app launcher.
 
@@ -35,11 +35,9 @@ Run `VAIM-Windows-Setup.exe` and follow the installer. If you used the portable 
 
 ## Install on Ubuntu or Fedora
 
-On Ubuntu 24.04, run `dpkg --print-architecture` to choose your download. Open a terminal in the download folder and run `sudo apt install ./VAIM-linux-amd64-1.deb` for amd64 or `sudo apt install ./VAIM-linux-arm64-1.deb` for arm64.
+On Ubuntu 24.04, run `dpkg --print-architecture` to choose your download. Open a terminal in the download folder and run `sudo apt install ./VAIM-linux-amd64.deb` for amd64 or `sudo apt install ./VAIM-linux-arm64.deb` for arm64.
 
-The Ubuntu downloads ending in `-1.deb` include the dependency VAIM needs to open on an X11 desktop. If an earlier VAIM installation closes before showing a window, install the revised package for your processor using the command above. Your profile stays in place.
-
-On Fedora 44 x86-64, open a terminal in the download folder and run `sudo dnf install ./vaim-1.0.0.beta.6-1.fc44.x86_64.rpm`. On either distribution, run `vaim --version` to confirm the installation reports `VAIM 1.0.0-beta.6`, then open **VAIM** from the applications menu.
+On Fedora 44 x86-64, open a terminal in the download folder and run `sudo dnf install ./vaim-1.0.0.beta.7-1.fc44.x86_64.rpm`. On either distribution, run `vaim --version` to confirm the installation reports `VAIM 1.0.0-beta.7`, then open **VAIM** from the applications menu.
 
 ## Check for updates
 
@@ -58,7 +56,7 @@ The status beside your screen name shows how many Veilid network peers your app 
 Only one of you needs to share an invite. Suppose you’re inviting Seanald.
 
 1. **On your computer**, click **Add Buddy**, then **Copy My Invite**. You can also click **Copy My Invite** directly on the **Online** tab of your empty Buddy List. Wait for **Online** if the button is dimmed. Paste the whole invite into a private email or message to Seanald. It begins with `vaim1.`. Your screen name alone won’t get Seanald to your Buddy List.
-2. **On Seanald’s computer**, Seanald signs on, waits for **Online**, clicks **Add Buddy**, and pastes your invite into **Paste your friend's VAIM invite**. Leave the group as **Buddies** for now and click **Add Buddy** in the dialog.
+2. **On Seanald’s computer**, Seanald signs on, clicks **Add Buddy**, and pastes the whole invite into **Paste your friend's VAIM invite**. The text scrolls sideways to keep the button in view. Seanald can paste while VAIM connects, leave the group as **Buddies**, and click **Add Buddy** in the dialog once the status reads **Online**.
 3. **Back on your computer**, look near the top of your Buddy List for the message that Seanald wants to add you. Click **Accept**. You’ll now appear on each other’s lists. On the **Online** tab, double-click Seanald’s name to open an IM, type a message, and press **Enter** or click **Send**.
 
 If you’re offline when Seanald clicks **Add Buddy**, you’ll show as **Pending** on Seanald’s list. The row reads **Waiting for [your screen name] to accept**. Seanald’s app sends the request right away, retries about once a minute while connected, and tries again when Seanald signs back on or reconnects. You both need to be online at the same time for the request to reach you. If your status is **Away**, the request appears in your Buddy List as usual and you can respond when you return.
@@ -79,9 +77,7 @@ Closing an IM window keeps its conversation and draft available until you sign o
 
 A bold name and a small envelope in your Buddy List mean there’s an unread IM or automatic away reply. Bring Seanald’s IM window into focus to clear his envelope. Other buddies’ envelopes stay until you view their conversations. IMs received while VAIM is locked follow the same rule after you unlock it.
 
-### Unreleased IM fixes
-
-These changes are in the source code and aren’t in the beta.6 download. If you’re using beta.6, look for minimized chats in the Dock or taskbar and copy web addresses into your browser. Be careful with **Shift+Enter** in beta.6 because it can send your draft before you’re ready.
+### Links, long messages, and minimized chats
 
 **Open a link.** Click an underlined address in an IM, an automatic reply, or a buddy’s profile or away message in **Get Info**. You can also try a link in your own away message preview. VAIM recognizes addresses beginning with `https://`, `http://`, and `www.`. It opens them in your default browser only when you click. For a `www.` address, VAIM adds `https://`.
 
