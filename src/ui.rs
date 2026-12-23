@@ -875,16 +875,8 @@ impl App {
             let height = (ui.available_height() - controls_height).max(80.);
             ScrollArea::vertical().max_height(height).show(ui, |ui| {
                 ui.set_min_height(height);
-                if !self.setup_list
-                    && !self.demo
-                    && self.prefs.buddies.is_empty()
-                    && self.prefs.requests.is_empty()
-                {
-                    ui.label("Send your invite to a friend, or choose Add Buddy to paste theirs.");
-                    self.copy_invite_button(ui);
-                    if self.me.is_none() {
-                        ui.small("You can copy your invite once VAIM is online.");
-                    }
+                if !self.setup_list && !self.demo && self.prefs.requests.is_empty() {
+                    self.first_buddy_help(ui);
                 }
                 for (g, mut rows) in groups {
                     rows.sort_by_cached_key(|r| r.1.to_lowercase());

@@ -98,7 +98,30 @@ impl App {
         }
     }
 
-    pub(super) fn copy_invite_button(&self, ui: &mut Ui) {
+    pub(super) fn first_buddy_help(&self, ui: &mut Ui) {
+        if self.prefs.buddies.is_empty() {
+            if self.me.is_none() {
+                ui.label("You can copy your invite once VAIM is online.");
+            } else {
+                ui.label("Send your invite privately, then accept your friend's request here.");
+            }
+            self.copy_invite_button(ui);
+            ui.small("Got an invite? Use Add Buddy to paste it.");
+        } else if self.prefs.buddies.len() == 1 && self.chats.is_empty() {
+            let Some((id, buddy)) = self.prefs.buddies.first_key_value() else {
+                return;
+            };
+            if !buddy.accepted {
+                ui.label("Stay signed on together. VAIM retries the request automatically.");
+            } else if self.live.contains_key(id) {
+                ui.label("Double-click your buddy's name to send an IM.");
+            } else {
+                ui.label("When your buddy comes online, double-click their name to send an IM.");
+            }
+        }
+    }
+
+    fn copy_invite_button(&self, ui: &mut Ui) {
         let button = ui.add_enabled(self.me.is_some(), Button::new("Copy My Invite"));
         let Some(card) = &self.me else { return };
         let feedback = button.id.with("copied");
@@ -161,7 +184,14 @@ impl App {
                 }
                 self.copy_invite_button(ui);
                 ui.label("Paste your friend's VAIM invite");
-                ui.text_edit_multiline(&mut self.invite);
+                ui.add(
+                    TextEdit::singleline(&mut self.invite)
+                        .desired_width(f32::INFINITY)
+                        .hint_text("vaim1.…"),
+                );
+                if self.me.is_none() {
+                    ui.small("Wait for Online, then click Add Buddy. Your invite will stay here.");
+                }
                 choice.picker(ui, &self.prefs.groups);
                 "Add Buddy"
             }
@@ -172,7 +202,9 @@ impl App {
                 self.dialog = None;
                 self.issue.clear();
             }
-            if ui.button(submit).clicked() {
+            let ready = !matches!(form, GroupForm::Add(_))
+                || (self.me.is_some() && !self.invite.trim().is_empty());
+            if ui.add_enabled(ready, Button::new(submit)).clicked() {
                 match self.commit_group_form(form) {
                     Ok(()) => {
                         self.dialog = None;
@@ -202,12 +234,14 @@ impl App {
                         .group = group.into();
                 }
                 GroupForm::Add(choice) => {
-                    let card = Card::parse(&self.invite)?;
+                    let card = Card::parse(&self.invite).map_err(|_| {
+                        anyhow!("Paste the entire invite, starting with vaim1. Ask your friend to copy it again if needed.")
+                    })?;
                     let me = self
                         .me
                         .as_ref()
                         .ok_or_else(|| anyhow!("Wait until VAIM connects."))?;
-                    ensure!(card.id != me.id, "That’s your own invite.");
+                    ensure!(card.id != me.id, "That’s your own invite. Send it to your friend and accept their request in the Buddy List.");
                     ensure!(
                         !self.prefs.buddies.contains_key(&card.id),
                         "Already on your Buddy List."
@@ -236,6 +270,80 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn first_invite_survives_connection_and_stays_in_view_until_submitted() -> Result<()> {
+        let (_dir, mut app, peer) = super::super::tests::setup();
+        app.prefs.buddies.clear();
+        let me = app.me.take();
+        let (link, mut sent) = Link::test_channel();
+        app.link = Some(link);
+        let ctx = Context::default();
+        crate::classic::theme(&ctx);
+        let render = |app: &mut App, events| {
+            ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(355., 315.))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    CentralPanel::default().show(ctx, |ui| {
+                        ui.heading("Add Buddy");
+                        ui.separator();
+                        app.group_dialog_ui(ui, &mut GroupForm::add());
+                    });
+                },
+            )
+        };
+        let submit = |frame: &FullOutput| {
+            frame
+                .shapes
+                .iter()
+                .rev()
+                .find_map(|s| match &s.shape {
+                    Shape::Text(t) if t.galley.text() == "Add Buddy" => {
+                        Some(t.visual_bounding_rect().center())
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        let click = |app: &mut App| {
+            let pos = submit(&render(app, vec![]));
+            assert!(pos.y > 60. && pos.y < 310.);
+            for pressed in [true, false] {
+                render(
+                    app,
+                    vec![
+                        eframe::egui::Event::PointerMoved(pos),
+                        eframe::egui::Event::PointerButton {
+                            pos,
+                            button: PointerButton::Primary,
+                            pressed,
+                            modifiers: Modifiers::NONE,
+                        },
+                    ],
+                );
+            }
+        };
+        app.invite = peer.invite();
+        click(&mut app);
+        assert_eq!(app.invite, peer.invite());
+        assert!(sent.try_recv().is_err() && app.issue.is_empty());
+        app.me = me;
+        app.invite = "vaim1.incomplete".into();
+        click(&mut app);
+        assert!(app.issue.contains("entire invite"));
+        assert!(app.prefs.buddies.is_empty() && sent.try_recv().is_err());
+        app.invite = peer.invite();
+        click(&mut app);
+        assert!(app.invite.is_empty() && app.dialog.is_none());
+        assert!(!app.prefs.buddies[&peer.id].accepted);
+        assert!(matches!(sent.try_recv()?.1, Body::Request));
+        assert!(sent.try_recv().is_err());
+        Ok(())
+    }
 
     #[test]
     fn copy_invite_feedback_expires_while_idle() {
