@@ -244,10 +244,7 @@ impl App {
                         .id_salt("away_preview")
                         .max_height(64.)
                         .show(ui, |ui| {
-                            ui.add(
-                                Label::new(styled(&draft.message.text, &draft.message.style))
-                                    .wrap(),
-                            );
+                            links::paragraph(ui, &draft.message.text, &draft.message.style);
                         });
                 }
                 if draft.saved_name().is_none() {

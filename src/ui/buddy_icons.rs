@@ -281,12 +281,12 @@ impl App {
         let save = frame.is_some() && ui.button("Save Buddy Icon As…").clicked();
         if let Some(away) = &live.away {
             ui.strong("Away Message");
-            ui.label(styled(&away.text, &away.style));
+            links::paragraph(ui, &away.text, &away.style);
         } else {
             ui.label("Available");
         }
         ui.separator();
-        ui.label(styled(&live.profile, &live.style));
+        links::paragraph(ui, &live.profile, &live.style);
         if save {
             if let Some((bytes, ext)) = bytes.and_then(|bytes| Some((bytes, extension(bytes)?))) {
                 if let Some(path) = rfd::FileDialog::new()
@@ -320,34 +320,77 @@ pub(super) fn composer(
     peer: &str,
     draft: &mut String,
     icon: Option<&DisplayIcon>,
+    height: f32,
 ) -> Response {
-    ui.horizontal(|ui| {
+    let row = vec2(ui.available_width(), height);
+    ui.allocate_ui_with_layout(row, Layout::left_to_right(Align::Min), |ui| {
         if let Some(icon) = icon {
             icon.show(ui, "Buddy icon");
         }
-        ScrollArea::vertical()
-            .id_salt("im-draft")
-            .max_height(50.)
-            .min_scrolled_height(0.)
+        // Keep the border fixed while the text scrolls inside it.
+        let id = editor_id(peer);
+        let stroke = if ui.memory(|m| m.has_focus(id)) {
+            ui.visuals().selection.stroke
+        } else {
+            ui.visuals().widgets.inactive.bg_stroke
+        };
+        Frame::new()
+            .fill(ui.visuals().text_edit_bg_color())
+            .stroke(stroke)
+            .inner_margin(Margin::symmetric(4, 3))
             .show(ui, |ui| {
-                ui.add(
-                    TextEdit::multiline(draft)
-                        .id(editor_id(peer))
-                        .char_limit(3000)
-                        .desired_width(ui.available_width())
-                        .desired_rows(2)
-                        .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter)),
-                )
+                ui.visuals_mut().clip_rect_margin = 0.;
+                ui.spacing_mut().scroll = style::ScrollStyle {
+                    bar_width: 12.,
+                    foreground_color: true,
+                    ..style::ScrollStyle::solid()
+                };
+                ScrollArea::vertical()
+                    .id_salt(("im-draft", peer))
+                    .auto_shrink([false, false])
+                    .min_scrolled_height(0.)
+                    .animated(false)
+                    .show(ui, |ui| draft_editor(ui, id, draft))
+                    .inner
             })
             .inner
     })
     .inner
 }
 
+fn draft_editor(ui: &mut Ui, id: Id, draft: &mut String) -> Response {
+    let size = ui.available_size();
+    let resized = ui
+        .ctx()
+        .read_response(id)
+        .is_some_and(|previous| (previous.interact_rect.size() - size).length() > 1.);
+    let editor = TextEdit::multiline(draft)
+        .id(id)
+        .frame(false)
+        .margin(Margin::ZERO)
+        .char_limit(3000)
+        .desired_width(f32::INFINITY)
+        .desired_rows(1)
+        // Rounding the content up to a physical pixel can otherwise create overflow.
+        .min_size(vec2(size.x, ui.clip_rect().height().floor()))
+        .return_key(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter))
+        .show(ui);
+    // The scrollbar takes width when it appears. Follow the caret after rewrapping,
+    // but let the user scroll away from it when the layout is stable.
+    if resized && editor.response.has_focus() {
+        if let Some(cursor) = editor.cursor_range {
+            let caret = editor.galley.pos_from_cursor(cursor.primary);
+            ui.scroll_to_rect(caret.translate(editor.galley_pos.to_vec2()), None);
+        }
+    }
+    editor.response
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::buddy_icons::BUNDLED;
+    use eframe::egui::Event;
 
     #[test]
     fn displayed_icons_stay_cached_until_their_views_close() {
@@ -512,8 +555,8 @@ mod tests {
         app.preview();
         app.selected = app.live.keys().next().unwrap().clone();
         app.live.get_mut(&app.selected).unwrap().show_icon = true;
-        app.open_chat();
         let ctx = Context::default();
+        app.open_chat(&ctx);
         for (viewport, size, draft) in [
             (vec2(340., 285.), 48, String::from("Hello!")),
             (vec2(340., 285.), 50, "A longer draft. ".repeat(180)),
@@ -556,7 +599,10 @@ mod tests {
             let (draft_bounds, draft_clip) = labels[draft.as_str()];
             let displayed = draft_bounds.intersect(draft_clip);
             assert!(displayed.is_positive() && icon.right() < displayed.left());
-            assert!(icon.y_range().contains(displayed.center().y));
+            assert!(
+                (icon.top() - displayed.top()).abs() < 8.,
+                "icon and draft should align at the top"
+            );
             for label in [
                 "Send",
                 "Get Info",
@@ -572,6 +618,164 @@ mod tests {
             assert!(
                 screen.bottom() - footer.bottom() <= 12.,
                 "The footer should sit at the bottom: {footer:?}"
+            );
+        }
+    }
+
+    fn im_window() -> (App, Context) {
+        let mut app = App::new(PathBuf::new(), Settings::default());
+        app.preview();
+        app.selected = app.live.keys().next().unwrap().clone();
+        let ctx = Context::default();
+        app.open_chat(&ctx);
+        crate::classic::theme(&ctx);
+        (app, ctx)
+    }
+
+    fn draw_im(app: &mut App, ctx: &Context, events: Vec<Event>) -> (Response, FullOutput) {
+        let mut editor = None;
+        let output = ctx.run(
+            RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(475., 370.))),
+                time: Some(ctx.input(|i| i.time) + 0.1),
+                events,
+                ..Default::default()
+            },
+            |ctx| {
+                app.windows(ctx);
+                editor = ctx.read_response(editor_id(&app.selected));
+            },
+        );
+        (editor.unwrap(), output)
+    }
+
+    fn pointer(pos: Pos2, pressed: bool) -> Event {
+        Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        }
+    }
+
+    #[test]
+    fn dragging_the_divider_resizes_the_editor_and_keeps_the_draft() {
+        let (mut app, ctx) = im_window();
+        let id = app.selected.clone();
+        app.chats.get_mut(&id).unwrap().draft = "Still typing".into();
+        let panel = || {
+            panel::PanelState::load(&ctx, Id::new(("im-controls", &id)))
+                .unwrap()
+                .rect
+        };
+        let (initial, _) = draw_im(&mut app, &ctx, vec![]);
+        assert!(initial.rect.height() >= 80., "{:?}", initial.rect);
+        let grip = panel().center_top() + vec2(0., 2.);
+        draw_im(
+            &mut app,
+            &ctx,
+            vec![Event::PointerMoved(grip), pointer(grip, true)],
+        );
+        draw_im(&mut app, &ctx, vec![Event::PointerMoved(pos2(grip.x, 20.))]);
+        let (larger, _) = draw_im(&mut app, &ctx, vec![]);
+        assert!(larger.rect.height() > initial.rect.height() + 60.);
+        assert!(panel().top() >= 99.);
+        let end = pos2(grip.x, 350.);
+        draw_im(&mut app, &ctx, vec![Event::PointerMoved(end)]);
+        draw_im(&mut app, &ctx, vec![pointer(end, false)]);
+        let (smaller, _) = draw_im(&mut app, &ctx, vec![]);
+        assert!(smaller.rect.height() >= 50. && smaller.rect.height() < initial.rect.height());
+        assert_eq!(app.chats[&id].draft, "Still typing");
+    }
+
+    #[test]
+    fn overflowing_draft_scrolls_to_the_caret_and_can_be_scrolled_back() {
+        let (mut app, ctx) = im_window();
+        let (empty, _) = draw_im(&mut app, &ctx, vec![]);
+        empty.request_focus();
+        let draft = "A longer draft that should wrap. ".repeat(80);
+        draw_im(&mut app, &ctx, vec![Event::Paste(draft.clone())]);
+        for _ in 0..4 {
+            draw_im(&mut app, &ctx, vec![]);
+        }
+        let (bottom, frame) = draw_im(&mut app, &ctx, vec![]);
+        assert!(bottom.rect.height() > empty.rect.height());
+        assert!(
+            (bottom.rect.bottom() - bottom.interact_rect.bottom()).abs() < 1.,
+            "end of draft should be visible: {:?} in {:?}",
+            bottom.rect,
+            bottom.interact_rect
+        );
+        let track = frame
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                Shape::Rect(r)
+                    if r.rect.left() > bottom.rect.right()
+                        && r.rect.width() >= 10.
+                        && (r.rect.height() - empty.rect.height()).abs() < 1. =>
+                {
+                    Some(r.rect)
+                }
+                _ => None,
+            })
+            .expect("visible scrollbar beside the text even without hovering");
+        let pos = track.center_top() + vec2(0., 1.);
+        draw_im(
+            &mut app,
+            &ctx,
+            vec![Event::PointerMoved(pos), pointer(pos, true)],
+        );
+        draw_im(&mut app, &ctx, vec![pointer(pos, false)]);
+        let (top, _) = draw_im(&mut app, &ctx, vec![]);
+        assert_eq!(top.rect.top(), top.interact_rect.top());
+        assert_eq!(app.chats[&app.selected].draft, draft);
+
+        top.request_focus();
+        let enter = |modifiers| Event::Key {
+            key: Key::Enter,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        draw_im(
+            &mut app,
+            &ctx,
+            vec![enter(Modifiers::SHIFT), Event::Text("Done".into())],
+        );
+        let (end, _) = draw_im(&mut app, &ctx, vec![]);
+        let message = format!("{draft}\nDone");
+        assert_eq!(app.chats[&app.selected].draft, message);
+        assert_eq!(end.rect.bottom(), end.interact_rect.bottom());
+        draw_im(&mut app, &ctx, vec![enter(Modifiers::NONE)]);
+        let chat = &app.chats[&app.selected];
+        assert_eq!(chat.lines[0].note.text, message);
+        assert!(chat.draft.is_empty());
+        for _ in 0..4 {
+            draw_im(&mut app, &ctx, vec![]);
+        }
+        let (cleared, _) = draw_im(&mut app, &ctx, vec![]);
+        assert_eq!(
+            cleared.rect, empty.rect,
+            "scrollbar should disappear after sending"
+        );
+    }
+
+    #[test]
+    fn short_draft_keeps_full_width_at_different_display_scales() {
+        let (mut app, ctx) = im_window();
+        app.chats.get_mut(&app.selected).unwrap().draft = "Short draft".into();
+        for scale in [1., 1.25, 1.5, 2.] {
+            ctx.set_pixels_per_point(scale);
+            for _ in 0..6 {
+                draw_im(&mut app, &ctx, vec![]);
+            }
+            let (editor, _) = draw_im(&mut app, &ctx, vec![]);
+            assert!(
+                editor.rect.right() > 460.,
+                "unexpected scrollbar at {scale}: {:?}",
+                editor.rect
             );
         }
     }

@@ -38,7 +38,9 @@ Run `cargo run --locked` for the real client. On Ubuntu 24.04 the build requires
 
 Choose a screen name, create a local password, and save the offline recovery key. Returning users enter their password to sign on. Once the status reads **Online**, open **Add Buddy → Copy My Invite** and give the invite to a friend through a channel you already use. When they paste it into Add Buddy, their app sends you a request. Your name shows as **Pending** on their list until you accept. If you’re offline, their app retries about once a minute while connected. If you’re Away, you can accept the request from your Buddy List as usual.
 
-Both people need to be signed on for live IMs. Press Enter to send an IM and Shift+Enter for a new line. Use **My VAIM → Edit Profile** to set a buddy icon and formatted profile. Open **Away…** to write a one-time message or save a named favorite. You can edit or delete saved messages and use the same font, color, bold, and italic controls as in an IM.
+Both people need to be signed on for live IMs. Press **Enter** or click **Send** to send a message. Use **My VAIM → Edit Profile** to set a buddy icon and formatted profile. Open **Away…** to write a one-time message or save a named favorite. You can edit or delete saved messages and use the same font, color, bold, and italic controls as in an IM.
+
+**Unreleased IM fixes.** In this checkout, you can open underlined web links in IMs, away messages, and buddy profiles. The taller typing area scrolls when your draft outgrows it. Drag the divider above the toolbar to resize it, and press **Shift+Enter** for a new line. Double-click a buddy to restore a minimized chat with your draft intact. These [IM changes](docs/user-guide.md#unreleased-im-fixes) aren’t in the beta.6 download.
 
 Use **List Setup** to create groups, move buddies, or delete a group. Deleting a group moves its members back to **Buddies**. To remove a buddy or cancel a pending invite, select the name and choose **People → Remove Buddy…**. Confirming removes them from your list and clears your local conversation and draft. You can use their invite to reconnect later.
 
@@ -57,6 +59,10 @@ The embedded Veilid node publishes a private route in a persistent network addre
 The original 48×48 GIFs are in [src/assets/buddy-icons](src/assets/buddy-icons/). Older profiles refer to these files by their catalog position. Keep those positions when revising the artwork.
 
 Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network. They exchange an invite, an IM and its receipt, then transfer a 7,167-byte animated buddy icon and compare the received bytes with the original. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network. Run `cargo test --locked restart_preserves_invite -- --ignored --nocapture` on the public network to check that a buddy can still reach a migrated profile using its original invite after an encrypted backup is restored into a fresh data directory.
+
+In the offline demo, open two IMs and leave a different draft in each. Minimize both, then double-click one buddy and use **IM** for the other. Check that each action brings forward only the selected conversation with its draft intact.
+
+Paste a draft long enough to wrap, resize the typing area, and scroll back to the first line. Check that **Shift+Enter** adds a line and **Enter** sends the full draft. Send `Try (https://example.org/).` and click the underlined address. The browser should open `https://example.org/` without the closing parenthesis or period.
 
 To check system locking on a desktop, sign on with a test profile, set an away message, and leave two IM windows open with drafts. Lock and unlock the computer. VAIM should ask for its own password and hide both windows. Have a buddy send an IM while VAIM is locked and confirm they receive the away reply. Unlock VAIM and check that the message and drafts are there. Sign off and back on to check that the conversations and drafts have cleared.
 

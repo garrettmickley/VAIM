@@ -1,5 +1,13 @@
 # VAIM changelog
 
+## Unreleased
+
+Double-click a buddy on the **Online** tab to restore a minimized IM window with your conversation and draft intact. The **IM** button and **Send IM** in the right-click menu also bring back just the chat you chose.
+
+The IM typing area starts taller. Drag the divider above the formatting toolbar up or down to resize it. A scrollbar appears on the right when your draft no longer fits. **Shift+Enter** now starts a new line without sending the message.
+
+Click an underlined web address in an IM, away message, or buddy profile to open it in your default browser. Links also work in automatic replies and the away message preview. VAIM recognizes `https://`, `http://`, and `www.` addresses and uses HTTPS for `www.` links.
+
 ## 1.0.0-beta.6 — December 11, 2026
 
 Idle windows now redraw when something changes. Incoming IMs and update notices wake the app immediately. VAIM also does less work to refresh the Veilid peer count and look up buddy routes, and it spaces out retries if it can’t publish its own route. If a connection stalls, outdated presence checks expire so they don’t pile up ahead of your next IM.

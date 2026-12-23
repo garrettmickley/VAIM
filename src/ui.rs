@@ -5,6 +5,7 @@ mod buddy_icons;
 mod groups;
 #[cfg(test)]
 mod invite_retry_tests;
+mod links;
 mod updates;
 use crate::model::Style;
 use crate::vault::Vault;
@@ -56,6 +57,7 @@ impl Delivery {
 }
 struct Line {
     note: Note,
+    links: Vec<links::WebLink>,
     mine: bool,
     delivery: Delivery,
 }
@@ -65,6 +67,9 @@ struct Chat {
     unread: bool,
     draft: String,
     lines: Vec<Line>,
+}
+fn im_viewport_id(peer: &str) -> ViewportId {
+    ViewportId::from_hash_of(("im", peer))
 }
 #[derive(Clone, Copy, PartialEq)]
 enum BuddyAction {
@@ -552,6 +557,7 @@ impl App {
                     chat.open = true;
                     chat.unread = true;
                     chat.lines.push(Line {
+                        links: links::find(&n.text),
                         note: n.clone(),
                         mine: false,
                         delivery: Delivery::Delivered,
@@ -589,6 +595,7 @@ impl App {
     fn post_note(&mut self, id: &str, note: Note) {
         let delivery = self.send_note(id, &note);
         self.chats.entry(id.into()).or_default().lines.push(Line {
+            links: links::find(&note.text),
             note,
             mine: true,
             delivery,
@@ -628,14 +635,32 @@ impl App {
             });
         }
     }
-    fn open_chat(&mut self) {
+    fn open_chat(&mut self, ctx: &Context) {
         if self
             .prefs
             .buddies
             .get(&self.selected)
             .is_some_and(|b| b.accepted)
         {
-            self.chats.entry(self.selected.clone()).or_default().open = true;
+            let chat = self.chats.entry(self.selected.clone()).or_default();
+            if chat.open {
+                // A minimized IM is still open. macOS doesn't reliably report the
+                // minimized flag, so always restore before asking for focus.
+                let id = im_viewport_id(&self.selected);
+                ctx.send_viewport_cmd_to(id, ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd_to(id, ViewportCommand::Focus);
+                // On Wayland winit routes activation through the attention request.
+                #[cfg(target_os = "linux")]
+                if std::env::var_os("WAYLAND_DISPLAY").is_some()
+                    || std::env::var_os("WAYLAND_SOCKET").is_some()
+                {
+                    ctx.send_viewport_cmd_to(
+                        id,
+                        ViewportCommand::RequestUserAttention(UserAttentionType::Informational),
+                    );
+                }
+            }
+            chat.open = true;
         }
     }
     fn confirm_buddy_action(&mut self, action: BuddyAction, id: String) {
@@ -910,13 +935,13 @@ impl App {
                                 if self.setup_list {
                                     self.begin_move_buddy();
                                 } else {
-                                    self.open_chat();
+                                    self.open_chat(ui.ctx());
                                 }
                             }
                             r.context_menu(|ui| {
                                 self.selected = id.clone();
                                 if ui.button("Send IM").clicked() {
-                                    self.open_chat();
+                                    self.open_chat(ui.ctx());
                                     ui.close();
                                 }
                                 if ui.button("Get Info").clicked() {
@@ -973,7 +998,7 @@ impl App {
             } else {
                 let accepted = selected == Some(true);
                 if tool_button(ui, "IM", accepted).clicked() {
-                    self.open_chat();
+                    self.open_chat(ui.ctx());
                 }
                 if tool_button(ui, "Get Info", accepted).clicked() {
                     self.dialog = Some(Dialog::Info);
@@ -1046,7 +1071,9 @@ impl App {
                             return;
                         }
                         Dialog::Profile => self.edit_profile_ui(ui),
-                        Dialog::Info => self.buddy_info_ui(ui),
+                        Dialog::Info => {
+                            ScrollArea::vertical().show(ui, |ui| self.buddy_info_ui(ui));
+                        }
                         Dialog::ConfirmBuddy(action, id) => {
                             let buddy = self.prefs.buddies.get(id.as_str());
                             let request = self.prefs.requests.get(id.as_str());
@@ -1147,7 +1174,7 @@ impl App {
             let mut changed = false;
             let chat = self.chats.get_mut(&id).unwrap();
             ctx.show_viewport_immediate(
-                ViewportId::from_hash_of(("im", &id)),
+                im_viewport_id(&id),
                 crate::vaim_viewport()
                     .with_title(format!("{name} — Instant Message"))
                     .with_inner_size([475., 370.])
@@ -1162,13 +1189,34 @@ impl App {
                     }) {
                         chat.unread = false;
                     }
-                    let controls = TopBottomPanel::bottom(Id::new(("im-controls", &id)))
+                    // Keep room for the buddy header and conversation even at the largest drag.
+                    let max_controls = (ctx.available_rect().height() - 100.).max(140.);
+                    TopBottomPanel::bottom(Id::new(("im-controls", &id)))
                         .frame(Frame::central_panel(&ctx.style()))
-                        .show_separator_line(false)
+                        .resizable(true)
+                        .default_height(176.)
+                        .height_range(140.0..=max_controls)
                         .show(ctx, |ui| {
+                            ui.set_min_height(ui.available_height());
+                            // Mark the draggable edge just above the formatting toolbar.
+                            let grip = ui.max_rect().center_top() - vec2(0., 6.);
+                            ui.painter().rect_filled(
+                                Rect::from_center_size(grip, vec2(36., 3.)),
+                                1.,
+                                Color32::GRAY,
+                            );
                             changed |= style_picker(ui, &mut self.prefs.style);
-                            let response =
-                                buddy_icons::composer(ui, &id, &mut chat.draft, icon.as_ref());
+                            let footer_height = ui.spacing().interact_size.y
+                                + ui.text_style_height(&TextStyle::Small).ceil()
+                                + 2. * ui.spacing().item_spacing.y;
+                            let editor_height = (ui.available_height() - footer_height).max(50.);
+                            let response = buddy_icons::composer(
+                                ui,
+                                &id,
+                                &mut chat.draft,
+                                icon.as_ref(),
+                                editor_height,
+                            );
                             if chat.lines.is_empty()
                                 && ctx.input(|i| i.viewport().focused.unwrap_or(false))
                                 && !ui.memory(|m| m.has_focus(response.id))
@@ -1177,7 +1225,12 @@ impl App {
                                 response.request_focus();
                             }
                             let enter = response.has_focus()
-                                && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
+                                && ui.input_mut(|i| {
+                                    // egui also matches Shift+Enter as plain Enter. The editor
+                                    // already inserted a newline, so consume that shortcut first.
+                                    i.consume_key(Modifiers::SHIFT, Key::Enter);
+                                    i.consume_key(Modifiers::NONE, Key::Enter)
+                                });
                             ui.allocate_ui_with_layout(
                                 vec2(ui.available_width(), ui.spacing().interact_size.y),
                                 Layout::right_to_left(Align::Center),
@@ -1197,10 +1250,6 @@ impl App {
                             );
                             ui.small("Your local transcript clears when you sign off.");
                         });
-                    // The first pass measures the controls at their natural height.
-                    if controls.response.rect.bottom() > ctx.content_rect().bottom() + 1. {
-                        ctx.request_discard("Measuring the IM controls");
-                    }
                     CentralPanel::default().show(ctx, |ui| {
                         ui.horizontal(|ui| {
                             ui.strong(&name);
@@ -1237,7 +1286,12 @@ impl App {
                                                     NAVY
                                                 }),
                                             );
-                                            ui.label(styled(&l.note.text, &l.note.style));
+                                            links::inline(
+                                                ui,
+                                                &l.note.text,
+                                                &l.note.style,
+                                                &l.links,
+                                            );
                                             let delivery = l.delivery.current(now);
                                             if let Delivery::Sending(start) = delivery {
                                                 ui.small("Sending…");
@@ -1487,7 +1541,7 @@ mod tests {
         app.dialog = Some(Dialog::Info);
         assert!(displays(&mut app, "Buddy Info"));
         app.dialog = None;
-        app.open_chat();
+        app.open_chat(&ctx);
         assert!(displays(&mut app, "Send"));
     }
 
@@ -1546,6 +1600,88 @@ mod tests {
             }),
         }
     }
+    #[test]
+    fn double_click_restores_only_the_selected_im_and_preserves_its_draft() {
+        use eframe::egui::Event;
+        let mut app = App::new(PathBuf::new(), Settings::default());
+        app.preview();
+        let mut buddies = app.live.keys();
+        let id = buddies.next().unwrap().clone();
+        let other = buddies.next().unwrap().clone();
+        let buddy = app.prefs.buddies[&id].card.clone();
+        app.receive(chat(&buddy, "first", false));
+        app.receive(chat(&app.prefs.buddies[&other].card, "second", false));
+        app.chats.get_mut(&id).unwrap().draft = "unsent reply".into();
+
+        // Run the two IMs as separate minimized windows, like the native backend.
+        let ctx = Context::default();
+        crate::classic::theme(&ctx);
+        ctx.set_embed_viewports(false);
+        Context::set_immediate_viewport_renderer(|ctx, mut viewport| {
+            let mut input = RawInput {
+                viewport_id: viewport.ids.this,
+                ..Default::default()
+            };
+            input.viewports.insert(
+                viewport.ids.this,
+                ViewportInfo {
+                    parent: Some(viewport.ids.parent),
+                    minimized: Some(true),
+                    focused: Some(false),
+                    ..Default::default()
+                },
+            );
+            let _ = ctx.run(input, |ctx| (viewport.viewport_ui_cb)(ctx));
+        });
+        let mut frame = eframe::Frame::_new_kittest();
+        let mut render = |events| {
+            ctx.run(
+                RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(275., 450.))),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| eframe::App::update(&mut app, ctx, &mut frame),
+            )
+        };
+        let initial = render(vec![]);
+        let target = im_viewport_id(&id);
+        assert!(initial.viewport_output[&target].commands.is_empty());
+        let pos = initial
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                Shape::Text(text) if text.galley.text() == buddy.name => {
+                    Some(text.visual_bounding_rect().center())
+                }
+                _ => None,
+            })
+            .unwrap();
+        let pointer = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        render(vec![Event::PointerMoved(pos), pointer(true)]);
+        let single = render(vec![pointer(false)]);
+        assert!(single.viewport_output[&target].commands.is_empty());
+        render(vec![pointer(true)]);
+        let double = render(vec![pointer(false)]);
+        assert!(double.viewport_output[&target]
+            .commands
+            .starts_with(&[ViewportCommand::Minimized(false), ViewportCommand::Focus,]));
+        assert!(double.viewport_output[&im_viewport_id(&other)]
+            .commands
+            .is_empty());
+        assert!(render(vec![]).viewport_output[&target].commands.is_empty());
+        let chat = &app.chats[&id];
+        assert!(chat.open && chat.unread);
+        assert_eq!(chat.draft, "unsent reply");
+        assert_eq!(chat.lines.len(), 1);
+        assert_eq!(chat.lines[0].note.id, "first");
+    }
+
     #[test]
     fn removing_a_buddy_persists_and_allows_a_fresh_request() {
         let (_dir, mut app, buddy) = setup();

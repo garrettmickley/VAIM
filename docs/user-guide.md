@@ -69,7 +69,7 @@ The screenshot shows sample buddies from the demo. Your own list starts empty. A
 
 ## Have a conversation
 
-Each buddy gets a separate IM window. Use the toolbar above the typing area to change your font, color, bold, or italics. **Enter** sends the message and **Shift+Enter** starts a new line. A check mark beside your message means your friend’s app received it. Hover over the mark to see **Delivered**. Your friend may still be away from their keyboard.
+Each buddy gets a separate IM window. Use the toolbar above the typing area to change your font, color, bold, or italics. Press **Enter** or click **Send** when you’re ready. A check mark beside your message means your friend’s app received it. Hover over the mark to see **Delivered**. Your friend may still be away from their keyboard.
 
 Your IM or automatic away reply shows **Sending…** while VAIM waits for the other app to acknowledge it. A check mark confirms receipt. A send failure or 30 seconds without confirmation makes Retry available. A late confirmation still changes the status to a check mark.
 
@@ -78,6 +78,16 @@ If you see **Unconfirmed · Retry**, VAIM hasn’t received a delivery confirmat
 Closing an IM window keeps its conversation and draft available until you sign off. Double-click the buddy again to pick up where you left off. **My VAIM → Sign Off** or quitting VAIM clears your local conversations and drafts. Your friend’s copy lasts for their own session.
 
 A bold name and a small envelope in your Buddy List mean there’s an unread IM or automatic away reply. Bring Seanald’s IM window into focus to clear his envelope. Other buddies’ envelopes stay until you view their conversations. IMs received while VAIM is locked follow the same rule after you unlock it.
+
+### Unreleased IM fixes
+
+These changes are in the source code and aren’t in the beta.6 download. If you’re using beta.6, look for minimized chats in the Dock or taskbar and copy web addresses into your browser. Be careful with **Shift+Enter** in beta.6 because it can send your draft before you’re ready.
+
+**Open a link.** Click an underlined address in an IM, an automatic reply, or a buddy’s profile or away message in **Get Info**. You can also try a link in your own away message preview. VAIM recognizes addresses beginning with `https://`, `http://`, and `www.`. It opens them in your default browser only when you click. For a `www.` address, VAIM adds `https://`.
+
+**Write a longer message.** The typing area starts taller. Drag the divider above the formatting toolbar up to see more of your draft or down to see more of the conversation. When the draft no longer fits, a scrollbar appears on the right. Use it to review earlier lines. **Shift+Enter** starts a new line without sending, and **Enter** sends the whole message.
+
+**Bring back a minimized chat.** On the **Online** tab of the Buddy List, double-click the buddy’s name. You can also select the name and click **IM**, or right-click it and choose **Send IM**. VAIM brings back just that conversation with your draft intact. On Linux, a Wayland desktop may highlight the window instead of bringing it forward. If that happens, select the highlighted window.
 
 ## Set an away message or edit your profile
 
