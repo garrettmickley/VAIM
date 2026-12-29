@@ -504,6 +504,71 @@ mod tests {
     }
 
     #[test]
+    fn buddy_list_scrollbar_stays_at_the_right_edge_on_both_tabs() {
+        let mut app = App::new(PathBuf::new(), Settings::default());
+        app.preview();
+        let long_name = "A screen name long enough to wrap in a narrow window";
+        app.prefs
+            .buddies
+            .values_mut()
+            .find(|b| b.card.name == "cassetteKid")
+            .unwrap()
+            .card
+            .name = long_name.into();
+        for i in 0..16 {
+            app.prefs.create_group(&format!("Group {i}")).unwrap();
+        }
+        let ctx = Context::default();
+        crate::classic::theme(&ctx);
+        ctx.style_mut(|style| style.animation_time = 0.);
+        let bar_width = ctx.style().spacing.scroll.bar_width;
+        let inset = Frame::central_panel(&ctx.style()).total_margin().right + paper().stroke.width;
+        for setup in [false, true] {
+            app.setup_list = setup;
+            for width in [250., 380.] {
+                let edge = width - inset;
+                let hover = pos2(edge - bar_width / 2., 210.);
+                let mut render = || {
+                    ctx.run(
+                        RawInput {
+                            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(width, 450.))),
+                            events: vec![eframe::egui::Event::PointerMoved(hover)],
+                            ..Default::default()
+                        },
+                        |ctx| {
+                            CentralPanel::default().show(ctx, |ui| app.list(ui));
+                        },
+                    )
+                };
+                render(); // The first pass measures the scrolling content.
+                let frame = render();
+                let bar = frame
+                    .shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        Shape::Rect(r) if r.rect.width() == bar_width && r.rect.contains(hover) => {
+                            Some(r.rect)
+                        }
+                        _ => None,
+                    })
+                    .expect("scrollbar should expand at the right edge");
+                assert_eq!(bar.right(), edge, "setup={setup}, width={width}");
+                let name = frame
+                    .shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        Shape::Text(t) if t.galley.text() == long_name => {
+                            Some(t.visual_bounding_rect())
+                        }
+                        _ => None,
+                    })
+                    .unwrap();
+                assert!(name.right() <= bar.left(), "{name:?} overlaps {bar:?}");
+            }
+        }
+    }
+
+    #[test]
     fn empty_groups_and_setup_controls_fit_the_minimum_buddy_list_window() {
         let mut app = App::new(PathBuf::new(), Settings::default());
         app.prefs.create_group("Bandmates").unwrap();

@@ -1,7 +1,7 @@
 use super::*;
 use tokio::sync::mpsc::Receiver;
 
-type Outgoing = Receiver<(Card, Body, Instant)>;
+type Outgoing = Receiver<crate::network::Command>;
 
 fn add_pending(app: &mut App, name: &str) -> Card {
     let record = app.me.as_ref().unwrap().record.clone();
@@ -11,7 +11,8 @@ fn add_pending(app: &mut App, name: &str) -> Card {
 }
 
 fn expect_request(outgoing: &mut Outgoing, peer: &Card) {
-    let (to, body, _) = outgoing.try_recv().expect("expected a buddy request");
+    let (to, body, _, lookup) = outgoing.try_recv().expect("expected a buddy request");
+    assert_eq!(lookup, crate::network::Lookup::Fresh);
     assert_eq!(to.id, peer.id);
     assert!(matches!(body, Body::Request));
 }
@@ -140,7 +141,7 @@ fn accepted_buddies_get_presence_checks_while_canceled_invites_stay_quiet() {
         app.update_buddy_timers(at(seconds - 1));
         assert!(outgoing.try_recv().is_err());
         app.update_buddy_timers(at(seconds));
-        let (to, body, _) = outgoing.try_recv().expect("expected a presence check");
+        let (to, body, _, _) = outgoing.try_recv().expect("expected a presence check");
         assert_eq!(to.id, peer.id);
         assert!(matches!(body, Body::Ping));
         assert!(outgoing.try_recv().is_err());

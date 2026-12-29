@@ -1,4 +1,7 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
+// Checking Send for Veilid 0.6's WebTransport futures exceeds rustc's default depth.
+#![recursion_limit = "256"]
+
 mod buddy_icons;
 mod classic;
 mod icon_transfer;
@@ -26,6 +29,22 @@ fn vaim_viewport() -> egui::ViewportBuilder {
     egui::ViewportBuilder::default()
         .with_icon(Arc::clone(&ICON))
         .with_app_id("org.vaim")
+}
+
+#[cfg(target_os = "macos")]
+fn install_window_menu(cc: &eframe::CreationContext<'_>) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    extern "C" {
+        fn vaim_install_window_menu(view: *mut std::ffi::c_void);
+    }
+    if let Ok(handle) = cc.window_handle() {
+        if let RawWindowHandle::AppKit(mac) = handle.as_raw() {
+            // eframe creates the root view on the main thread. AppKit keeps
+            // only a weak reference to its window after this call.
+            unsafe { vaim_install_window_menu(mac.ns_view.as_ptr()) };
+        }
+    }
 }
 
 fn main() -> Result<()> {
@@ -73,6 +92,8 @@ fn main() -> Result<()> {
         "VAIM — Sign On",
         options,
         Box::new(move |cc| {
+            #[cfg(target_os = "macos")]
+            install_window_menu(cc);
             if watch_lock {
                 session_lock::install(&cc.egui_ctx);
             }

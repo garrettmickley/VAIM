@@ -1,5 +1,5 @@
 FROM rust:1.97-bookworm AS builder
-RUN apt-get update && apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix zip && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix cmake nasm zip && rm -rf /var/lib/apt/lists/*
 RUN rustup target add x86_64-pc-windows-gnu
 ENV CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc
 ARG VAIM_UPDATE_FEED
@@ -9,8 +9,9 @@ COPY Cargo.toml Cargo.lock build.rs ./
 COPY src ./src
 # The messenger only needs Veilid's rlib. Its standalone DLL exceeds the PE export limit.
 RUN cargo fetch --locked --target x86_64-pc-windows-gnu && \
+    veilid_version=$(awk -F'"' '/^name = "veilid-core"$/ {getline; print $2; exit}' Cargo.lock) && \
     sed -i '/^crate-type = \[/,/^]/ { /"cdylib",/d; /"staticlib",/d; }' \
-        "$CARGO_HOME"/registry/src/*/veilid-core-0.5.8/Cargo.toml
+        "$CARGO_HOME"/registry/src/*/veilid-core-"$veilid_version"/Cargo.toml
 RUN --mount=type=cache,id=vaim-mingw,target=/work/target cargo build --locked --release --target x86_64-pc-windows-gnu -j 1 --config 'profile.release.package.veilid-core.opt-level=0' --config 'profile.release.package.veilid-core.codegen-units=256' && zip -j /VAIM-Windows-x64.zip target/x86_64-pc-windows-gnu/release/vaim.exe
 FROM scratch AS package
 COPY --from=builder /VAIM-Windows-x64.zip /

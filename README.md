@@ -8,7 +8,7 @@ If you want to come back and try VAIM with a friend, click **Star** at the top o
 
 ## Download VAIM
 
-[Download VAIM 1.0.0-beta.7](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.7) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames.
+[Download VAIM 1.0.0-beta.8](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.8) for macOS (Apple Silicon or Intel), Windows x64, Ubuntu 24.04 (AMD64 or ARM64), or Fedora 44 x86-64. The [installation guide](docs/user-guide.md#choose-your-download) lists the exact filenames.
 
 ## Try the offline demo
 
@@ -20,7 +20,7 @@ The sign-on window shows the installed version. From a terminal, run `vaim --ver
 
 **My VAIM → About VAIM…** shows the installed version and links to the project, documentation, support, author, and license. The Buddy List also shows the number of Veilid peers your app can see while connecting and online.
 
-Beta.5 is the first release with in-app updates. If you have beta.5 or beta.6, use the update prompt to install beta.7. For beta.4 or earlier, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
+Beta.5 is the first release with in-app updates. If you have beta.5, beta.6, or beta.7, use the update prompt to install beta.8. For beta.4 or earlier, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
 
 For invite retries, delivery receipts, buddy removal, and saved away messages, see [what changed since beta.1](CHANGELOG.md). Maintainers can follow the [release and signing instructions](docs/updates.md).
 
@@ -56,17 +56,30 @@ VAIM was created by [Garrett Mickley](https://garrettmickley.com/) and is licens
 
 The profile stores your identity keys, buddies, pending requests, groups, saved away messages, and preferences. The password-protected build encrypts the local profile using Argon2id and XChaCha20-Poly1305. Store the recovery key separately from the profile. Choose **My VAIM → Back Up Profile…** to export an encrypted snapshot including the owner key for your Veilid address. On a fresh installation, choose **Restore Encrypted Backup…** before creating a profile. Use the password or recovery key from when you exported it. Share the invite produced by the app. Keep the profile directory private.
 
-Closing an IM window keeps the conversation for this session. Signing off or quitting clears local transcripts and drafts. A peer’s copy follows that peer’s session. Outgoing IMs and automatic away replies show **Sending…** until the receiving app acknowledges them. VAIM then draws a check mark beside the message, independent of the chat font. A send failure or 30 seconds without a receipt enables **Retry**. Retrying uses the original message ID so the buddy’s app can recognize a duplicate. A late receipt still confirms delivery.
+Closing an IM window keeps the conversation for this session. Signing off or quitting clears local transcripts and drafts. A peer’s copy follows that peer’s session. Outgoing IMs and automatic away replies show **Sending…** until the receiving app acknowledges them. VAIM then draws a check mark beside the message, independent of the chat font. If a receipt is still missing after 12 seconds and your buddy appears online, VAIM tries once more using a fresh route lookup. A send failure or 30 seconds from the original send without a receipt enables **Retry**. Both automatic and manual retries keep the original message ID so a buddy in the same session sees one copy and hears one arrival sound. A late receipt still confirms delivery.
+
+VAIM uses Veilid 0.6.0. A pending invitation gets a fresh route lookup on each attempt. When Veilid reports a dead remote route, VAIM discards it before the next send.
 
 The embedded Veilid node publishes a private route in a persistent network address record. VAIM encrypts each application packet to its intended recipient and verifies the sender’s signature. If Veilid reports an invalid target or a lost connection during a send, VAIM looks up the buddy’s route again and retries once. Buddies exchange presence directly. VAIM refreshes buddy routes without a second network check on the same lookup and spaces out attempts to publish a route if Veilid is unavailable. Desktop windows wake for incoming events, animations, and scheduled checks. The app implements no central account directory or offline message service.
 
 ## Build and acceptance
+
+See the [1.0 readiness review](docs/1.0-readiness.md) for the latest reliability checks and the remaining cross-platform trials. The [offline buddy-route benchmark](docs/route-benchmark.md) compares polling with experimental DHT watches on Veilid's in-process mock. It simulates route changes and missed notifications without contacting public nodes. Polling remains the desktop default.
 
 The original 48×48 GIFs are in [src/assets/buddy-icons](src/assets/buddy-icons/). Older profiles refer to these files by their catalog position. Keep those positions when revising the artwork.
 
 Run `cargo test --locked` for local tests. The opt-in `cargo test --locked public_network_exchange -- --ignored --nocapture` starts two temporary Veilid identities on the public network. They exchange an invite, an IM and its receipt, then transfer a 7,167-byte animated buddy icon and compare the received bytes with the original. Adding `--features veilid-core/mock-api` before the test name runs the same exchange on Veilid’s in-process test network. Run `cargo test --locked restart_preserves_invite -- --ignored --nocapture` on the public network to check that a buddy can still reach a migrated profile using its original invite after an encrypted backup is restored into a fresh data directory.
 
 In the offline demo, open two IMs and leave a different draft in each. Minimize both, then double-click one buddy and use **IM** for the other. Check that each action brings forward only the selected conversation with its draft intact.
+
+On macOS, minimize both IMs and the Buddy List. Check that the Dock icon’s shortcut menu lists all three by name. Click the app icon once and verify that all three return with the Buddy List in front and both drafts intact. Minimize them again and choose just the Buddy List from the Dock menu. Use **Window** to restore one IM, close it, and check that the closed chat disappears from the menu and stays closed on the next Dock click.
+
+The standalone AppKit regression test opens temporary windows in a macOS desktop session and calls the same reopen handler. Run it from the repository root after building VAIM.
+
+```sh
+clang -fobjc-arc -framework AppKit src/macos_windows.m tests/macos_windows.m -o target/test-macos-windows
+target/test-macos-windows
+```
 
 Paste a draft long enough to wrap, resize the typing area, and scroll back to the first line. Check that **Shift+Enter** adds a line and **Enter** sends the full draft. Send `Try (https://example.org/).` and click the underlined address. The browser should open `https://example.org/` without the closing parenthesis or period.
 
@@ -84,7 +97,7 @@ For Fedora 44 on Intel or AMD 64-bit PCs, the desktop workflow builds an RPM and
 docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY --platform linux/amd64 -f packaging/Dockerfile.fedora --output type=local,dest=dist .
 ```
 
-On Fedora, open a terminal in the folder containing the GitHub download and run `sudo dnf install ./vaim-1.0.0.beta.7-1.fc44.x86_64.rpm` for beta.7. Then run `vaim --version` or open **VAIM** from the applications menu.
+On Fedora, open a terminal in the folder containing the GitHub download and run `sudo dnf install ./vaim-1.0.0.beta.8-1.fc44.x86_64.rpm` for beta.8. Then run `vaim --version` or open **VAIM** from the applications menu.
 
 For cross-platform acceptance, pair Mac with Windows, Windows with Linux, and Linux with Mac on separate networks. Exchange invites, move a buddy to a group, and send formatted IMs in both directions. Set a one-time away message with a distinctive color, check it in **Get Info**, and send two IMs to verify a single reply in that color. Try a saved message, edit it while away, and check the updated text on the other computer. Delete the saved copy and verify the message stays active until you click **I’m Back**. Sleep and reconnect one machine with a draft open, retry an unconfirmed IM, and check for duplicate transcript lines and repeated arrival sounds. Sign off and reopen both clients to check that buddies persist and transcripts clear. Test blocking from the buddy context menu. Have a former AIM user try these actions without a walkthrough, and have a first-time user try the invitation flow.
 

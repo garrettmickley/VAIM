@@ -1,5 +1,15 @@
 # VAIM changelog
 
+## 1.0.0-beta.8 — December 29, 2026
+
+If your buddy still appears online and an IM or automatic away reply goes 12 seconds without a receipt, VAIM looks up their route again and tries once more. You can still click **Unconfirmed · Retry** after a send failure or 30 seconds from the original send. Both retries use the original message ID. Within the same conversation session, a repeat gets a fresh receipt without another message, sound, or away reply.
+
+Pending buddy requests and acceptances now look up the current route each time. VAIM also drops routes that Veilid reports as unavailable. This release uses Veilid 0.6.0.
+
+Long messages and links wrap inside narrow IM windows. The Buddy List scrollbar stays along the right edge of the window.
+
+On macOS, clicking VAIM’s Dock icon restores all minimized windows and brings a minimized Buddy List to the front. The new **Window** menu lets you choose a single window by name without closing any chats.
+
 ## 1.0.0-beta.7 — December 23, 2026
 
 If you’ve received an invite, you can paste it into **Add Buddy** while VAIM connects. The whole invite fits on one scrolling line, so the Add Buddy button stays in view. The Buddy List explains when to accept a request, that VAIM retries automatically, and how to start your first IM.

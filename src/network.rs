@@ -6,8 +6,16 @@ use std::{
     sync::{mpsc, Arc},
     time::{Duration, Instant},
 };
-use tokio::sync::mpsc as channel;
+use tokio::sync::{broadcast, mpsc as channel};
 use veilid_core::*;
+
+#[cfg(all(feature = "offline-route-bench", not(test)))]
+compile_error!("offline-route-bench is test-only. Build the desktop app without this feature.");
+
+mod routes;
+use routes::{BuddyRoute, Hints, RouteMode, Traffic};
+#[cfg(all(test, feature = "offline-route-bench"))]
+mod route_bench;
 
 pub(crate) const PRESENCE_INTERVAL: Duration = Duration::from_secs(15);
 
@@ -73,14 +81,30 @@ struct Outbound {
     trace: Trace,
     when: std::time::Instant,
     ping_deadline: Option<Instant>,
+    traffic: Traffic,
+    hints: Hints,
+}
+
+struct PeerQueue {
+    tx: Option<channel::Sender<Outbound>>,
+    worker: tokio::task::JoinHandle<()>,
+    buddy: Card,
+    hints: Hints,
 }
 
 fn ping_deadline(body: &Body, queued: Instant) -> Option<Instant> {
     matches!(body, Body::Ping).then(|| queued + PRESENCE_INTERVAL)
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Lookup {
+    Cached,
+    Fresh,
+}
+pub(crate) type Command = (Card, Body, Instant, Lookup);
+
 pub struct Link {
     pub events: mpsc::Receiver<Event>,
-    commands: Option<channel::Sender<(Card, Body, std::time::Instant)>>,
+    commands: Option<channel::Sender<Command>>,
 }
 impl Link {
     pub fn start(
@@ -110,7 +134,7 @@ impl Link {
         }
     }
     #[cfg(test)]
-    pub(crate) fn test_channel() -> (Self, channel::Receiver<(Card, Body, std::time::Instant)>) {
+    pub(crate) fn test_channel() -> (Self, channel::Receiver<Command>) {
         let (tx, rx) = channel::channel(16);
         (
             Self {
@@ -124,9 +148,21 @@ impl Link {
         self.commands.take();
     }
     pub fn send(&self, card: &Card, body: Body) -> bool {
+        // A pending request or a repeated acceptance may refer to a buddy
+        // that has already published a replacement route.
+        let lookup = match body {
+            Body::Request | Body::Accept => Lookup::Fresh,
+            _ => Lookup::Cached,
+        };
+        self.enqueue(card, body, lookup)
+    }
+    pub fn resend(&self, card: &Card, body: Body) -> bool {
+        self.enqueue(card, body, Lookup::Fresh)
+    }
+    fn enqueue(&self, card: &Card, body: Body, lookup: Lookup) -> bool {
         let trace = Trace::new(&body);
         let queued = self.commands.as_ref().is_some_and(|tx| {
-            tx.try_send((card.clone(), body, std::time::Instant::now()))
+            tx.try_send((card.clone(), body, Instant::now(), lookup))
                 .is_ok()
         });
         trace.log(if queued {
@@ -188,34 +224,45 @@ async fn local_record(
         .await?;
     Ok(address)
 }
+struct Inbox {
+    commands: channel::Receiver<Command>,
+    updates: channel::UnboundedReceiver<VeilidUpdate>,
+}
+
 async fn run(
     dir: PathBuf,
     id: Identity,
     name: String,
     address: Option<AddressOwner>,
-    mut commands: channel::Receiver<(Card, Body, std::time::Instant)>,
+    commands: channel::Receiver<Command>,
     events: EventSender,
 ) -> Result<()> {
-    let (updates, mut inbox) = channel::unbounded_channel();
+    let (updates, rx) = channel::unbounded_channel();
     let mut config = VeilidConfig::new("VAIM", "VAIM", "org", Some(&dir.to_string_lossy()), None);
     #[cfg(test)]
     {
         config.protected_store.always_use_insecure_storage = true;
     }
     config.namespace = id.card(String::new(), String::new()).id;
+    let mode = RouteMode::configured();
     let api = api_startup(
         Arc::new(move |u| {
             if matches!(
                 u,
                 VeilidUpdate::RouteChange(_) | VeilidUpdate::AppMessage(_)
-            ) {
+            ) || (mode == RouteMode::Hybrid && matches!(u, VeilidUpdate::ValueChange(_)))
+            {
                 let _ = updates.send(u);
             }
         }),
         config,
     )
     .await?;
-    let result = serve(&api, id, name, address, &mut commands, &events, &mut inbox).await;
+    let inbox = Inbox {
+        commands,
+        updates: rx,
+    };
+    let result = serve(&api, id, name, address, &events, inbox, mode).await;
     api.shutdown().await;
     result
 }
@@ -245,7 +292,7 @@ async fn publish(
 enum Activity {
     Refresh,
     Update(VeilidUpdate),
-    Send(Card, Body, std::time::Instant),
+    Send(Command),
     Stop,
 }
 async fn serve(
@@ -253,16 +300,16 @@ async fn serve(
     id: Identity,
     name: String,
     mut address: Option<AddressOwner>,
-    commands: &mut channel::Receiver<(Card, Body, std::time::Instant)>,
     events: &EventSender,
-    inbox: &mut channel::UnboundedReceiver<VeilidUpdate>,
+    mut inbox: Inbox,
+    mode: RouteMode,
 ) -> Result<()> {
     let rc = api.routing_context()?;
     api.attach().await?;
     let mut me = None;
     let mut route = None;
-    let mut queues = HashMap::new();
-    let mut workers = tokio::task::JoinSet::new();
+    let mut queues: HashMap<String, PeerQueue> = HashMap::new();
+    let (dead_routes, _) = broadcast::channel(16);
     let mut last_peer_count = None;
     let mut was_ready = None;
     let refresh_interval = Duration::from_secs(5);
@@ -273,8 +320,8 @@ async fn serve(
     loop {
         let action = tokio::select! {
             _ = tick.tick() => Activity::Refresh,
-            Some(u) = inbox.recv() => Activity::Update(u),
-            cmd = commands.recv() => cmd.map_or(Activity::Stop, |(c,b,t)| Activity::Send(c,b,t)),
+            Some(u) = inbox.updates.recv() => Activity::Update(u),
+            cmd = inbox.commands.recv() => cmd.map_or(Activity::Stop, Activity::Send),
         };
         match action {
             Activity::Stop => break,
@@ -296,7 +343,9 @@ async fn serve(
                             let _ = api.release_private_route(r);
                         }
                         me = None;
-                        queues.clear();
+                        for queue in queues.values_mut() {
+                            queue.tx.take();
+                        }
                         next_publish = std::time::Instant::now();
                         publish_retry_delay = refresh_interval;
                         events.send(Event::Offline("Connecting".into()));
@@ -321,24 +370,44 @@ async fn serve(
                         }
                     }
                 }
-                while workers.try_join_next().is_some() {}
+                queues.retain(|_, queue| !queue.worker.is_finished());
             }
             Activity::Update(VeilidUpdate::AppMessage(m))
                 if me.is_some() && m.route_id().is_some() =>
             {
                 if let Ok(packet) = id.unpack(m.message()) {
+                    if mode == RouteMode::Hybrid && matches!(packet.body, Body::Presence { .. }) {
+                        if let Some(queue) = queues.get_mut(&packet.from.record) {
+                            if queue.buddy.id == packet.from.id
+                                && queue.buddy.encryption == packet.from.encryption
+                            {
+                                queue.hints.presence();
+                            }
+                        }
+                    }
                     Trace::new(&packet.body).log("received");
                     events.send(Event::Incoming(packet));
                 }
             }
+            Activity::Update(VeilidUpdate::ValueChange(change)) => {
+                if let Some(queue) = queues.get_mut(&change.key.to_string()) {
+                    queue.hints.changed(&change);
+                }
+            }
             Activity::Update(VeilidUpdate::RouteChange(c)) => {
+                if !c.dead_remote_routes.is_empty() {
+                    let _ = dead_routes.send(c.dead_remote_routes);
+                }
                 if route.as_ref().is_some_and(|r| c.dead_routes.contains(r)) {
                     route = None;
                     me = None;
+                    for queue in queues.values_mut() {
+                        queue.tx.take();
+                    }
                     events.send(Event::Offline("Reconnecting…".into()));
                 }
             }
-            Activity::Send(peer, body, when) => {
+            Activity::Send((peer, body, when, lookup)) => {
                 let ping_deadline = ping_deadline(&body, when);
                 if ping_deadline.is_some_and(|deadline| Instant::now() >= deadline) {
                     continue;
@@ -348,136 +417,119 @@ async fn serve(
                     trace.failed(events, &peer.id, when, "offline");
                     continue;
                 };
+                if peer.record == from.record {
+                    trace.failed(events, &peer.id, when, "own address");
+                    continue;
+                }
+                let goodbye = matches!(body, Body::Bye);
+                let traffic = match body {
+                    Body::Request | Body::Bye => Traffic::InviteOrBye,
+                    Body::Ping => Traffic::Probe,
+                    _ => Traffic::Accepted,
+                };
                 let Ok(bytes) = id.pack(&peer, from, body) else {
                     trace.failed(events, &peer.id, when, "pack failed");
                     continue;
                 };
-                let queue = queues.entry(peer.record.clone()).or_insert_with(|| {
+                if queues
+                    .get(&peer.record)
+                    .is_none_or(|queue| queue.tx.is_none())
+                {
+                    // Veilid permits one watch per record. Finish the previous sender's
+                    // close before a fast reconnect or re-add opens that record again.
+                    let previous = queues.remove(&peer.record);
                     let (tx, rx) = channel::channel(48);
-                    workers.spawn(peer_sender(
-                        api.clone(),
-                        rc.clone(),
-                        peer.record,
-                        peer.id.clone(),
-                        events.clone(),
-                        rx,
-                    ));
-                    tx
-                });
-                if let Err(error) = queue.try_send(Outbound {
-                    bytes,
-                    trace,
-                    when,
-                    ping_deadline,
-                }) {
-                    error
-                        .into_inner()
-                        .trace
-                        .failed(events, &peer.id, when, "peer queue rejected");
+                    let api = api.clone();
+                    let rc = rc.clone();
+                    let events = events.clone();
+                    let buddy = peer.clone();
+                    let invalidations = dead_routes.subscribe();
+                    let worker = tokio::spawn(async move {
+                        if let Some(old) = previous {
+                            let _ = old.worker.await;
+                        }
+                        peer_sender(api, rc, buddy, events, rx, mode, invalidations).await;
+                    });
+                    queues.insert(
+                        peer.record.clone(),
+                        PeerQueue {
+                            tx: Some(tx),
+                            worker,
+                            buddy: peer.clone(),
+                            hints: Hints::default(),
+                        },
+                    );
+                }
+                let queue = queues.get_mut(&peer.record).unwrap();
+                if lookup == Lookup::Fresh {
+                    queue.hints.refresh();
+                }
+                if let Ok(slot) = queue.tx.as_ref().unwrap().try_reserve() {
+                    slot.send(Outbound {
+                        bytes,
+                        trace,
+                        when,
+                        ping_deadline,
+                        traffic,
+                        hints: std::mem::take(&mut queue.hints),
+                    });
+                } else {
+                    trace.failed(events, &peer.id, when, "peer queue rejected");
+                }
+                // Buddy removal, blocking and sign-off all enqueue a final Bye.
+                if goodbye {
+                    queue.tx.take();
                 }
             }
             _ => {}
         }
     }
-    drop(queues);
+    for queue in queues.values_mut() {
+        queue.tx.take();
+    }
     // Give the per-buddy senders a chance to deliver Sign Off before releasing the node.
     let _ = tokio::time::timeout(Duration::from_secs(3), async {
-        while workers.join_next().await.is_some() {}
+        for queue in queues.values_mut() {
+            let _ = (&mut queue.worker).await;
+        }
     })
     .await;
+    for queue in queues.values() {
+        queue.worker.abort();
+    }
     Ok(())
 }
 async fn peer_sender(
     api: VeilidAPI,
     rc: RoutingContext,
-    address: String,
-    peer: String,
+    buddy: Card,
     events: EventSender,
     mut queue: channel::Receiver<Outbound>,
+    mode: RouteMode,
+    mut invalidations: broadcast::Receiver<Vec<RouteId>>,
 ) {
-    let Ok(key) = address.parse::<RecordKey>() else {
+    let Ok(key) = buddy.record.parse::<RecordKey>() else {
         return;
     };
-    let mut route = None;
-    let mut resolved_at = std::time::Instant::now();
-    while let Some(Outbound {
-        bytes,
-        trace,
-        when,
-        ping_deadline,
-    }) = queue.recv().await
-    {
-        // A new probe is due each interval. Skip delayed probes before starting a
-        // lookup, so a slow route cannot build up a burst of obsolete presence checks.
-        if ping_deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+    let mut route = BuddyRoute::new(key, mode);
+    while let Some(msg) = queue.recv().await {
+        // Even an expired ping can carry a watch notification for the next IM.
+        route.apply(&api, msg.hints);
+        route.discard_dead(&api, &mut invalidations);
+        if msg
+            .ping_deadline
+            .is_some_and(|deadline| Instant::now() >= deadline)
+        {
             continue;
         }
-        // A sleeping buddy may return on a different route even if the old send still succeeds.
-        if resolved_at.elapsed() > Duration::from_secs(60) {
-            if let Some(r) = route.take() {
-                let _ = api.release_private_route(r);
-            }
-            resolved_at = std::time::Instant::now();
-        }
-        for attempt in 0..2 {
-            if route.is_none() {
-                let resolved = async {
-                    // The forced subkey read below already queries the network for the
-                    // current route. A buddy record doesn't also need a rehydration check.
-                    let options = OpenDHTRecordOptions {
-                        rehydrate: Some(false),
-                    };
-                    let _ = rc.open_dht_record(key.clone(), None, Some(options)).await?;
-                    let val = rc
-                        .get_dht_value(key.clone(), 0, true)
-                        .await?
-                        .ok_or_else(|| anyhow!("Buddy unavailable"))?;
-                    Ok::<_, anyhow::Error>(api.import_remote_private_route(val.data().to_vec())?)
-                }
-                .await;
-                match resolved {
-                    Ok(r) => {
-                        trace.log("route resolved");
-                        route = Some(r);
-                        resolved_at = std::time::Instant::now();
-                    }
-                    Err(e) => {
-                        trace.failed(&events, &peer, when, &format!("route lookup failed: {e}"));
-                        break;
-                    }
-                }
-            }
-            let r = route.as_ref().unwrap().clone();
-            match rc
-                .app_message(Target::RouteId(r.clone()), bytes.clone())
-                .await
-            {
-                Ok(()) => {
-                    trace.log("transport accepted");
-                    break;
-                }
-                Err(e) => {
-                    let _ = api.release_private_route(r);
-                    route = None;
-                    if attempt == 0
-                        && matches!(
-                            e,
-                            VeilidAPIError::InvalidTarget { .. }
-                                | VeilidAPIError::NoConnection { .. }
-                        )
-                    {
-                        trace.log("route unreachable; resolving before resend");
-                        continue;
-                    }
-                    trace.failed(&events, &peer, when, &format!("transport failed: {e}"));
-                    break;
-                }
-            }
+        if let Err(reason) = route
+            .send(&api, &rc, &msg.bytes, msg.traffic, &msg.trace)
+            .await
+        {
+            msg.trace.failed(&events, &buddy.id, msg.when, reason);
         }
     }
-    if let Some(r) = route {
-        let _ = api.release_private_route(r);
-    }
+    route.close(&api, &rc).await;
 }
 
 #[cfg(test)]

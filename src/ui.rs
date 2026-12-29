@@ -29,7 +29,16 @@ use std::{
 const INVITE_RETRY_INTERVAL: Duration = Duration::from_secs(60);
 const PRESENCE_TIMEOUT: Duration = Duration::from_secs(65);
 const DELIVERY_TIMEOUT: Duration = Duration::from_secs(30);
+const RESEND_AFTER: Duration = Duration::from_secs(12);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
+
+// Transcript lines stay in place until this buddy's session is cleared.
+// Keep only a reference to the original attempt, never a second transcript.
+struct ReceiptCheck {
+    started: Instant,
+    buddy: String,
+    line: usize,
+}
 
 struct Live {
     seen: Instant,
@@ -124,6 +133,7 @@ pub struct App {
     issue: String,
     next_ping: Instant,
     invite_retries: VecDeque<(Instant, String)>,
+    receipt_checks: VecDeque<ReceiptCheck>,
     announced: BTreeSet<String>,
     closing: Option<Instant>,
     window_title: String,
@@ -163,6 +173,7 @@ impl App {
             issue: String::new(),
             next_ping: Instant::now() + PRESENCE_INTERVAL,
             invite_retries: VecDeque::new(),
+            receipt_checks: VecDeque::new(),
             announced: Default::default(),
             closing: None,
             window_title: String::new(),
@@ -267,6 +278,7 @@ impl App {
         self.me = None;
         self.peer_count = None;
         self.invite_retries.clear();
+        self.receipt_checks.clear();
         self.live.clear();
         self.icon_transfers.clear();
         self.icon_textures.clear();
@@ -297,24 +309,62 @@ impl App {
                 .zip(self.prefs.buddies.get(id))
                 .is_some_and(|(link, peer)| link.send(&peer.card, body))
     }
-    fn send_note(&self, id: &str, note: &Note) -> Delivery {
+    fn resend(&self, id: &str, body: Body) -> bool {
+        self.me.is_some()
+            && self
+                .link
+                .as_ref()
+                .zip(self.prefs.buddies.get(id))
+                .is_some_and(|(link, buddy)| buddy.accepted && link.resend(&buddy.card, body))
+    }
+    fn send_note(&self, id: &str, note: &Note, retry: bool) -> Delivery {
         let start = Instant::now();
         if self.demo {
             Delivery::Delivered
-        } else if self.send(id, Body::Chat(note.clone())) {
-            Delivery::Sending(start)
         } else {
-            Delivery::Unconfirmed
+            let body = Body::Chat(note.clone());
+            let sent = if retry {
+                self.resend(id, body)
+            } else {
+                self.send(id, body)
+            };
+            if sent {
+                Delivery::Sending(start)
+            } else {
+                Delivery::Unconfirmed
+            }
         }
     }
     fn retry(&mut self, id: &str, note: Note) {
-        let delivery = self.send_note(id, &note);
-        if let Some(line) = self.chats.get_mut(id).and_then(|chat| {
+        if let Some(index) = self.chats.get(id).and_then(|chat| {
             chat.lines
-                .iter_mut()
-                .find(|l| l.mine && l.note.id == note.id)
+                .iter()
+                .position(|l| l.mine && l.note.id == note.id && l.delivery != Delivery::Delivered)
         }) {
-            line.delivery = delivery;
+            let delivery = self.send_note(id, &note, true);
+            self.chats.get_mut(id).unwrap().lines[index].delivery = delivery;
+        }
+    }
+    fn check_receipts(&mut self, now: Instant) {
+        while self
+            .receipt_checks
+            .front()
+            .is_some_and(|check| now >= check.started + RESEND_AFTER)
+        {
+            let check = self.receipt_checks.pop_front().unwrap();
+            if now >= check.started + DELIVERY_TIMEOUT || !self.live.contains_key(&check.buddy) {
+                continue;
+            }
+            if let Some(line) = self
+                .chats
+                .get(&check.buddy)
+                .and_then(|chat| chat.lines.get(check.line))
+            {
+                if line.delivery == Delivery::Sending(check.started) {
+                    // One retry only. Keep the original deadline for manual Retry.
+                    self.resend(&check.buddy, Body::Chat(line.note.clone()));
+                }
+            }
         }
     }
     fn presence(&self) -> Body {
@@ -381,6 +431,7 @@ impl App {
                 Event::PeerCount(count) => self.peer_count = Some(count),
                 Event::Offline(s) => {
                     self.me = None;
+                    self.receipt_checks.clear();
                     self.live.clear();
                     self.icon_transfers.clear();
                     self.icon_textures.clear();
@@ -408,6 +459,7 @@ impl App {
         if self.live.len() != previous_live_count {
             self.icon_transfers.retain(|id| self.live.contains_key(id));
         }
+        self.check_receipts(now);
     }
     fn next_buddy_deadline(&self) -> Option<Instant> {
         if self.demo || self.me.is_none() {
@@ -421,6 +473,11 @@ impl App {
             .then_some(self.next_ping);
         ping.into_iter()
             .chain(self.invite_retries.front().map(|(due, _)| *due))
+            .chain(
+                self.receipt_checks
+                    .front()
+                    .map(|check| check.started + RESEND_AFTER),
+            )
             .chain(
                 self.live
                     .values()
@@ -564,7 +621,11 @@ impl App {
                     });
                     self.tone(670.);
                 }
-                self.send(&id, Body::Ack(n.id));
+                if new {
+                    self.send(&id, Body::Ack(n.id));
+                } else {
+                    self.resend(&id, Body::Ack(n.id));
+                }
                 if new && !n.auto {
                     if let Some(message) = &self.away {
                         if self.replied.insert(id.clone()) {
@@ -583,6 +644,7 @@ impl App {
                 }
             }
             Body::Bye => {
+                self.receipt_checks.retain(|check| check.buddy != id);
                 self.icon_transfers.forget(&id);
                 self.announced.remove(&id);
                 if self.live.remove(&id).is_some() {
@@ -593,8 +655,16 @@ impl App {
         }
     }
     fn post_note(&mut self, id: &str, note: Note) {
-        let delivery = self.send_note(id, &note);
-        self.chats.entry(id.into()).or_default().lines.push(Line {
+        let delivery = self.send_note(id, &note, false);
+        let chat = self.chats.entry(id.into()).or_default();
+        if let Delivery::Sending(started) = delivery {
+            self.receipt_checks.push_back(ReceiptCheck {
+                started,
+                buddy: id.into(),
+                line: chat.lines.len(),
+            });
+        }
+        chat.lines.push(Line {
             links: links::find(&note.text),
             note,
             mine: true,
@@ -724,6 +794,7 @@ impl App {
     }
     fn clear_buddy_session(&mut self, id: &str) {
         self.invite_retries.retain(|(_, peer)| peer != id);
+        self.receipt_checks.retain(|check| check.buddy != id);
         self.live.remove(id);
         self.icon_transfers.forget(id);
         self.chats.remove(id);
@@ -869,12 +940,16 @@ impl App {
             ui.selectable_value(&mut self.setup_list, false, "Online");
             ui.selectable_value(&mut self.setup_list, true, "List Setup");
         });
-        paper().show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
+        let mut list_frame = paper();
+        list_frame.inner_margin.right = 0;
+        list_frame.show(ui, |ui| {
+            // Keep the expanded scrollbar clear of long buddy names.
+            let scroll = &mut ui.spacing_mut().scroll;
+            scroll.floating_allocated_width = scroll.bar_width;
             let controls_height = if self.setup_list { 110. } else { 77. };
             let height = (ui.available_height() - controls_height).max(80.);
-            ScrollArea::vertical().max_height(height).show(ui, |ui| {
-                ui.set_min_height(height);
+            let list = ScrollArea::vertical().auto_shrink([false, false]);
+            list.max_height(height).show(ui, |ui| {
                 if !self.setup_list && !self.demo && self.prefs.requests.is_empty() {
                     self.first_buddy_help(ui);
                 }
@@ -1261,29 +1336,9 @@ impl App {
                                     for l in &chat.lines {
                                         ui.horizontal_wrapped(|ui| {
                                             ui.spacing_mut().item_spacing.x = 3.;
-                                            if l.note.auto {
-                                                ui.label(
-                                                    RichText::new("Auto response from").italics(),
-                                                );
-                                            }
-                                            ui.label(
-                                                RichText::new(format!(
-                                                    "{}:",
-                                                    if l.mine { &self.prefs.name } else { &name }
-                                                ))
-                                                .family(bold_family(false))
-                                                .color(if l.mine {
-                                                    Color32::from_rgb(164, 18, 33)
-                                                } else {
-                                                    NAVY
-                                                }),
-                                            );
-                                            links::inline(
-                                                ui,
-                                                &l.note.text,
-                                                &l.note.style,
-                                                &l.links,
-                                            );
+                                            let sender =
+                                                if l.mine { &self.prefs.name } else { &name };
+                                            links::message(ui, sender, l);
                                             let delivery = l.delivery.current(now);
                                             if let Delivery::Sending(start) = delivery {
                                                 ui.small("Sending…");
@@ -1688,7 +1743,7 @@ mod tests {
         app.link = Some(link);
         app.apply_buddy_action(BuddyAction::Remove, &buddy.id, &Context::default())
             .unwrap();
-        let (to, body, _) = outgoing.try_recv().unwrap();
+        let (to, body, _, _) = outgoing.try_recv().unwrap();
         assert_eq!(to.id, buddy.id);
         assert!(matches!(body, Body::Bye));
         assert!(!app.announced.contains(&buddy.id) && !app.replied.contains(&buddy.id));
@@ -1874,6 +1929,88 @@ mod tests {
     }
 
     #[test]
+    fn receipt_recovery_is_bounded_and_uses_the_original_note() {
+        use crate::network::Lookup;
+        let (_dir, mut app, peer) = setup();
+        let (link, mut sent) = Link::test_channel();
+        app.link = Some(link);
+        app.receive(Packet {
+            from: peer.clone(),
+            body: app.presence(),
+        });
+        app.post(&peer.id, "hello".into());
+        let (_, Body::Chat(first), _, Lookup::Cached) = sent.try_recv().unwrap() else {
+            panic!("expected initial IM");
+        };
+        let started = app.receipt_checks[0].started;
+        let due = started + RESEND_AFTER;
+        app.next_ping = started + PRESENCE_INTERVAL;
+        assert_eq!(app.next_buddy_deadline(), Some(due));
+        app.check_receipts(due - Duration::from_millis(1));
+        assert!(sent.try_recv().is_err());
+        app.check_receipts(due);
+        let (_, Body::Chat(second), _, Lookup::Fresh) = sent.try_recv().unwrap() else {
+            panic!("expected fresh route");
+        };
+        assert_eq!(second.id, first.id);
+        assert_eq!(second.text, first.text);
+        app.check_receipts(due + RESEND_AFTER);
+        assert!(sent.try_recv().is_err());
+        let chat = &app.chats[&peer.id];
+        assert_eq!(chat.lines.len(), 1);
+        assert_eq!(
+            chat.lines[0].delivery.current(started + DELIVERY_TIMEOUT),
+            Delivery::Unconfirmed
+        );
+        app.retry(&peer.id, first.clone());
+        assert!(
+            matches!(sent.try_recv().unwrap(), (_, Body::Chat(n), _, Lookup::Fresh) if n.id == first.id)
+        );
+        app.receive(Packet {
+            from: peer.clone(),
+            body: Body::Ack(first.id.clone()),
+        });
+        app.retry(&peer.id, first);
+        assert!(sent.try_recv().is_err());
+    }
+
+    #[test]
+    fn no_replay_after_receipt_sleep_signoff_or_removal() {
+        let (_dir, mut app, peer) = setup();
+        let (link, mut sent) = Link::test_channel();
+        app.link = Some(link);
+        let incoming = |body| Packet {
+            from: peer.clone(),
+            body,
+        };
+        for action in ["ack", "sleep", "bye", "remove", "stop"] {
+            app.receive(incoming(app.presence()));
+            app.post(&peer.id, action.into());
+            let (_, Body::Chat(note), _, _) = sent.try_recv().unwrap() else {
+                panic!()
+            };
+            let start = app.receipt_checks[0].started;
+            match action {
+                "ack" => app.receive(incoming(Body::Ack(note.id))),
+                "sleep" => app.check_receipts(start + DELIVERY_TIMEOUT),
+                "bye" => {
+                    app.receive(incoming(Body::Bye));
+                    app.receive(incoming(app.presence()));
+                }
+                "remove" => app.clear_buddy_session(&peer.id),
+                "stop" => {
+                    app.stop();
+                    assert!(matches!(sent.try_recv().unwrap().1, Body::Bye));
+                }
+                _ => unreachable!(),
+            }
+            app.check_receipts(start + RESEND_AFTER);
+            assert!(sent.try_recv().is_err(), "{action}");
+            assert!(app.receipt_checks.is_empty());
+        }
+    }
+
+    #[test]
     fn two_client_delivery_with_lost_ack() {
         let (_a, mut sender, _) = setup();
         let (_b, mut away, other_buddy) = setup();
@@ -1917,12 +2054,17 @@ mod tests {
         receive(&mut away, &a, outgoing.try_recv().unwrap().1);
         assert_eq!(away.chats[&a.id].lines[1].delivery, Delivery::Delivered);
         let arrivals_before_retry = away.tones.get();
-        sender.retry(&b.id, original);
-        receive(&mut away, &a, outgoing.try_recv().unwrap().1);
+        receive(&mut sender, &b, away.presence());
+        sender.check_receipts(start + RESEND_AFTER);
+        let (_, retry, _, lookup) = outgoing.try_recv().unwrap();
+        assert_eq!(lookup, crate::network::Lookup::Fresh);
+        receive(&mut away, &a, retry);
         assert_eq!(away.tones.get(), arrivals_before_retry);
         // A late acknowledgment still confirms a line already shown as unconfirmed.
         sender.chats.get_mut(&b.id).unwrap().lines[0].delivery = Delivery::Unconfirmed;
-        receive(&mut sender, &b, returning.try_recv().unwrap().1);
+        let (_, ack, _, lookup) = returning.try_recv().unwrap();
+        assert_eq!(lookup, crate::network::Lookup::Fresh);
+        receive(&mut sender, &b, ack);
         assert_eq!(sender.chats[&b.id].lines[0].delivery, Delivery::Delivered);
         assert_eq!(sender.chats[&b.id].lines.len(), 2);
         assert_eq!(away.chats[&a.id].lines.len(), 2);
@@ -1955,6 +2097,9 @@ mod tests {
         assert!(matches!(returning.try_recv().unwrap().1, Body::Chat(note)
             if note.auto && note.text == revised.text && note.style == revised.style));
 
+        // A delivered line cannot be retried. Simulate the manual Retry
+        // action on an unconfirmed reply after the away message changed.
+        away.chats.get_mut(&a.id).unwrap().lines[1].delivery = Delivery::Unconfirmed;
         let original_reply = away.chats[&a.id].lines[1].note.clone();
         let reply_id = original_reply.id.clone();
         away.retry(&a.id, original_reply);

@@ -1,8 +1,12 @@
 [package]
 name = "vaim"
-version = "1.0.0-beta.7"
+version = "1.0.0-beta.8"
 edition = "2021"
 license = "MIT"
+
+[features]
+# Only the test harness may use this in-process replacement for Veilid.
+offline-route-bench = ["veilid-core/mock-api", "tokio/test-util"]
 
 [dependencies]
 anyhow = "1"
@@ -24,7 +28,7 @@ semver = "1"
 hex = "0.4"
 url = "2"
 tokio = { version = "1", features = ["rt-multi-thread","time","sync","macros"] }
-veilid-core = "=0.5.8"
+veilid-core = "=0.6.0"
 fs2 = "0.4"
 argon2 = "0.6"
 chacha20poly1305 = "0.11"
@@ -32,6 +36,7 @@ zeroize = { version = "1", features = ["derive"] }
 rfd = "0.15"
 
 [build-dependencies]
+cc = "1"
 find-msvc-tools = "0.1"
 
 [target.'cfg(windows)'.dependencies]
@@ -42,3 +47,4 @@ dbus = "0.9"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
+raw-window-handle = "0.6"

@@ -2,8 +2,17 @@ use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
-        return;
+    match env::var("CARGO_CFG_TARGET_OS").as_deref() {
+        Ok("macos") => {
+            println!("cargo:rerun-if-changed=src/macos_windows.m");
+            cc::Build::new()
+                .file("src/macos_windows.m")
+                .flag("-fobjc-arc")
+                .compile("vaim_windows");
+            return;
+        }
+        Ok("windows") => {}
+        _ => return,
     }
 
     let assets = "src/assets/app-icon";

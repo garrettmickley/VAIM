@@ -1,10 +1,10 @@
 # Getting started with VAIM
 
-This guide covers VAIM **1.0.0-beta.7**. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
+This guide covers VAIM **1.0.0-beta.8**. VAIM is a desktop instant messenger for catching a friend while you’re both online. The first time you use it, set aside a few minutes together. You’ll each pick a screen name, exchange one invite, and say hello. After that, your friend will be waiting in your Buddy List each time you sign on.
 
 ## Choose your download
 
-Get the package for your computer from the [beta.7 release](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.7). If you received a tester Drive link, the beta.7 folder contains the six current packages listed below.
+Get the package for your computer from the [beta.8 release](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.8). If you received a tester Drive link, the beta.8 folder contains the six current packages listed below.
 
 | Computer | Filename |
 | --- | --- |
@@ -13,9 +13,9 @@ Get the package for your computer from the [beta.7 release](https://github.com/g
 | Windows x64 | `VAIM-Windows-Setup.exe` |
 | Ubuntu 24.04 on Intel or AMD x86-64 | `VAIM-linux-amd64.deb` |
 | Ubuntu 24.04 on ARM64 | `VAIM-linux-arm64.deb` |
-| Fedora 44 on Intel or AMD x86-64 | `vaim-1.0.0.beta.7-1.fc44.x86_64.rpm` |
+| Fedora 44 on Intel or AMD x86-64 | `vaim-1.0.0.beta.8-1.fc44.x86_64.rpm` |
 
-If you already have beta.5 or beta.6, you can install beta.7 from its update prompt. Finish your chats before restarting. If you’re installing a package yourself, quit VAIM first. Your Buddy List and settings stay in your profile. Reopen VAIM and sign on with your usual password.
+If you already have beta.5, beta.6, or beta.7, you can install beta.8 from its update prompt. Finish your chats before restarting. If you’re installing a package yourself, quit VAIM first. Your Buddy List and settings stay in your profile. Reopen VAIM and sign on with your usual password.
 
 Look for the gold envelope with blue motion lines on a navy background to reopen VAIM from the Dock, taskbar, or app launcher.
 
@@ -37,7 +37,7 @@ Run `VAIM-Windows-Setup.exe` and follow the installer. If you used the portable 
 
 On Ubuntu 24.04, run `dpkg --print-architecture` to choose your download. Open a terminal in the download folder and run `sudo apt install ./VAIM-linux-amd64.deb` for amd64 or `sudo apt install ./VAIM-linux-arm64.deb` for arm64.
 
-On Fedora 44 x86-64, open a terminal in the download folder and run `sudo dnf install ./vaim-1.0.0.beta.7-1.fc44.x86_64.rpm`. On either distribution, run `vaim --version` to confirm the installation reports `VAIM 1.0.0-beta.7`, then open **VAIM** from the applications menu.
+On Fedora 44 x86-64, open a terminal in the download folder and run `sudo dnf install ./vaim-1.0.0.beta.8-1.fc44.x86_64.rpm`. On either distribution, run `vaim --version` to confirm the installation reports `VAIM 1.0.0-beta.8`, then open **VAIM** from the applications menu.
 
 ## Check for updates
 
@@ -69,9 +69,9 @@ The screenshot shows sample buddies from the demo. Your own list starts empty. A
 
 Each buddy gets a separate IM window. Use the toolbar above the typing area to change your font, color, bold, or italics. Press **Enter** or click **Send** when you’re ready. A check mark beside your message means your friend’s app received it. Hover over the mark to see **Delivered**. Your friend may still be away from their keyboard.
 
-Your IM or automatic away reply shows **Sending…** while VAIM waits for the other app to acknowledge it. A check mark confirms receipt. A send failure or 30 seconds without confirmation makes Retry available. A late confirmation still changes the status to a check mark.
+Your IM or automatic away reply shows **Sending…** while VAIM waits for the other app to acknowledge it. A check mark confirms receipt. If your buddy still appears online after 12 seconds without a receipt, VAIM looks up their connection again and tries once more. If sending fails or the original 30 seconds run out, **Unconfirmed · Retry** becomes available. A late confirmation still changes the status to a check mark.
 
-If you see **Unconfirmed · Retry**, VAIM hasn’t received a delivery confirmation. Wait until you’re both online again and click **Retry** beside the original message. That lets your friend’s app recognize a repeat if the first copy already arrived. If your friend is offline, you can type a draft and send it yourself when they return.
+If you see **Unconfirmed · Retry**, VAIM hasn’t received a delivery confirmation. Wait until you’re both online again and click **Retry** beside the original message. VAIM checks for a new route to your buddy and reuses the original message ID. If your friend already received it in this session, their app sends another receipt without displaying the message or playing the sound again. If your friend is offline, you can type a draft and send it yourself when they return.
 
 Closing an IM window keeps its conversation and draft available until you sign off. Double-click the buddy again to pick up where you left off. **My VAIM → Sign Off** or quitting VAIM clears your local conversations and drafts. Your friend’s copy lasts for their own session.
 
@@ -84,6 +84,8 @@ A bold name and a small envelope in your Buddy List mean there’s an unread IM 
 **Write a longer message.** The typing area starts taller. Drag the divider above the formatting toolbar up to see more of your draft or down to see more of the conversation. When the draft no longer fits, a scrollbar appears on the right. Use it to review earlier lines. **Shift+Enter** starts a new line without sending, and **Enter** sends the whole message.
 
 **Bring back a minimized chat.** On the **Online** tab of the Buddy List, double-click the buddy’s name. You can also select the name and click **IM**, or right-click it and choose **Send IM**. VAIM brings back just that conversation with your draft intact. On Linux, a Wayland desktop may highlight the window instead of bringing it forward. If that happens, select the highlighted window.
+
+**Find the Buddy List on a Mac (unreleased).** Click VAIM’s Dock icon once to restore all minimized VAIM windows. If you minimized the Buddy List, it comes to the front. To bring back just one window, choose its name from the **Window** menu while VAIM is active. You can also right-click the Dock icon to check for a window by name.
 
 ## Set an away message or edit your profile
 

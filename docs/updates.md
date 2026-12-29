@@ -1,6 +1,6 @@
 # Ship an in-app update
 
-A release has a signed JSON file at a permanent HTTPS address and one installer per supported system. The installed app checks the file at startup and hourly. The publisher selects the release by publishing the signed file after the packages are available. Beta.5 is the first updater-enabled release. Installed copies of beta.5 and beta.6 can receive beta.7 through this channel. Distribute the six matching packages on [GitHub Releases](https://github.com/garrettmickley/VAIM/releases) and mirror them in the versioned tester Drive folder. Installed copies check the signed GitHub feed.
+A release has a signed JSON file at a permanent HTTPS address and one installer per supported system. The installed app checks the file at startup and hourly. The publisher selects the release by publishing the signed file after the packages are available. Beta.5 is the first updater-enabled release. Installed copies of beta.5 through beta.7 can receive beta.8 through this channel. Distribute the six matching packages on [GitHub Releases](https://github.com/garrettmickley/VAIM/releases) and mirror them in the versioned tester Drive folder. Installed copies check the signed GitHub feed.
 
 ## Set up the release channel once
 
@@ -33,14 +33,14 @@ Attach tested installers to a draft GitHub Release and click **Publish release**
 ## Publish each release manually
 
 1. Set the new application version, update the packaging version fields, build and test the installers, and collect this release’s verified packages in their own directory. The updater compares semantic versions, including beta numbers. An existing installation only offers a strictly newer version.
-2. Upload the packages to a GitHub Release with a versioned tag such as `v1.0.0-beta.7`. Publish the release and copy each installer’s direct download URL. The Windows update payload is the Inno Setup EXE, and the Mac payload is the ZIP containing VAIM.app. Linux uses the matching system package.
-3. Sign the release using one `--package TARGET FILE HTTPS_URL` for each platform ready to receive the update. Use the public asset names and exact files that passed installation checks. For reference, this command reproduces the six entries in the beta.7 feed using the files in `dist/1.0.0-beta.7/`. It writes a candidate manifest in `dist/` so the tester folder contains only installers and ZIPs.
+2. Upload the packages to a GitHub Release with a versioned tag such as `v1.0.0-beta.8`. Publish the release and copy each installer’s direct download URL. The Windows update payload is the Inno Setup EXE, and the Mac payload is the ZIP containing VAIM.app. Linux uses the matching system package.
+3. Sign the release using one `--package TARGET FILE HTTPS_URL` for each platform ready to receive the update. Use the public asset names and exact files that passed installation checks. For reference, this command reproduces the six entries in the beta.8 feed using the files in `dist/1.0.0-beta.8/`. It writes a candidate manifest in `dist/` so the tester folder contains only installers and ZIPs.
 
    ```sh
-   version=1.0.0-beta.7
+   version=1.0.0-beta.8
    packages="dist/$version"
    base="https://github.com/garrettmickley/VAIM/releases/download/v$version"
-   rpm=vaim-1.0.0.beta.7-1.fc44.x86_64.rpm
+   rpm=vaim-1.0.0.beta.8-1.fc44.x86_64.rpm
    python3 packaging/update-feed.py --key .release-keys/vaim-release.pem \
      --version "$version" --output "dist/$version-feed-candidate.json" \
      --package macos-aarch64 "$packages/VAIM-macOS-arm64.zip" "$base/VAIM-macOS-arm64.zip" \
@@ -51,7 +51,7 @@ Attach tested installers to a draft GitHub Release and click **Publish release**
      --package fedora-44-x86_64 "$packages/$rpm" "$base/$rpm"
    ```
 
-   For a new release, substitute its version, filenames, and URLs. When adding a platform to an existing release, include every previously offered platform in the new manifest. For a Debian packaging revision built with the same executable, give the revised package its own download URL. Keep the previous URL available for clients that already received an offer. For example, the revised Ubuntu packages for beta.6 used filenames ending in `-1.deb`. Beta.7 uses the standard filenames above.
+   For a new release, substitute its version, filenames, and URLs. When adding a platform to an existing release, include every previously offered platform in the new manifest. For a Debian packaging revision built with the same executable, give the revised package its own download URL. Keep the previous URL available for clients that already received an offer. For example, the revised Ubuntu packages for beta.6 used filenames ending in `-1.deb`. Beta.8 uses the standard filenames above.
 
 4. Download the public assets without signing in and compare their byte counts and SHA-256 checksums with the signed entries. Copy the verified manifest to the repository root, commit `latest.json`, and push it to `main`. This change makes the update visible. To recover from a faulty release, stop offering it in the feed and ship a corrected build with a higher version. Changing the feed does not downgrade installations.
 5. Fetch the [production feed](https://raw.githubusercontent.com/garrettmickley/VAIM/main/latest.json) without credentials. The raw URL can briefly serve its cached copy after a push. Confirm the signature, version, target list, and downloads through that URL before notifying testers.
