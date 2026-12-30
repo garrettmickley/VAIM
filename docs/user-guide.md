@@ -4,7 +4,7 @@ This guide covers VAIM **1.0.0-beta.8**. VAIM is a desktop instant messenger for
 
 ## Choose your download
 
-Get the package for your computer from the [beta.8 release](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.8). If you received a tester Drive link, the beta.8 folder contains the six current packages listed below.
+Open the [beta.8 release on GitHub](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.8). Under **Assets**, choose the filename that matches your computer.
 
 | Computer | Filename |
 | --- | --- |
@@ -40,6 +40,8 @@ On Ubuntu 24.04, run `dpkg --print-architecture` to choose your download. Open a
 On Fedora 44 x86-64, open a terminal in the download folder and run `sudo dnf install ./vaim-1.0.0.beta.8-1.fc44.x86_64.rpm`. On either distribution, run `vaim --version` to confirm the installation reports `VAIM 1.0.0-beta.8`, then open **VAIM** from the applications menu.
 
 ## Check for updates
+
+You can read the [VAIM changelog](../CHANGELOG.md) before updating. For manual downloads, visit [GitHub Releases](https://github.com/garrettmickley/VAIM/releases).
 
 If you have beta.4 or earlier, install the current download once. From beta.5 onward, VAIM checks when you open it and once an hour while it’s running. Choose **My VAIM → Check for updates…** to check immediately. When you’re current, VAIM says “No newer release for this computer.”
 

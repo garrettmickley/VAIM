@@ -30,7 +30,7 @@ VAIM also signs each message with your Ed25519 key and encrypts the signed packe
 
 ## Download the beta
 
-VAIM 1.0.0-beta.8 is available for macOS (Apple Silicon and Intel), Windows x64, Ubuntu 24.04 (AMD64 and ARM64), and Fedora 44 x86-64. Pick the package for your computer on the [beta.8 download page](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.8).
+VAIM 1.0.0-beta.8 is available for macOS (Apple Silicon and Intel), Windows x64, Ubuntu 24.04 (AMD64 and ARM64), and Fedora 44 x86-64. Pick the package for your computer under **Assets** on the [beta.8 release page on GitHub](https://github.com/garrettmickley/VAIM/releases/tag/v1.0.0-beta.8).
 
 If you have beta.5, beta.6, or beta.7, VAIM can offer beta.8 when you open the app. You can also choose **My VAIM → Check for updates…**. If you have beta.4 or earlier, quit VAIM, install the current package, and sign back in with your usual password. Choose **Later** if you’re still talking to someone.
 
@@ -39,3 +39,5 @@ If you have beta.5, beta.6, or beta.7, VAIM can offer beta.8 when you open the a
 Say Seanald switches Wi-Fi just as you send him an IM. If he still appears online and his app hasn’t confirmed it after 12 seconds, VAIM checks for a new route and tries once more. If he already got the message during this session, his app sends another receipt without giving him a second copy or playing the sound again.
 
 On a Mac, click VAIM’s Dock icon to bring back your minimized windows. You can also pick one conversation from the **Window** menu. Long messages and links wrap inside the IM window, even when you keep it narrow.
+
+You can read the full [VAIM changelog on GitHub](https://github.com/garrettmickley/VAIM/blob/main/CHANGELOG.md) to see what’s changed since beta.1.

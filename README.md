@@ -22,7 +22,7 @@ The sign-on window shows the installed version. From a terminal, run `vaim --ver
 
 Beta.5 is the first release with in-app updates. If you have beta.5, beta.6, or beta.7, use the update prompt to install beta.8. For beta.4 or earlier, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
 
-For invite retries, delivery receipts, buddy removal, and saved away messages, see [what changed since beta.1](CHANGELOG.md). Maintainers can follow the [release and signing instructions](docs/updates.md).
+Find installers and release notes on [GitHub Releases](https://github.com/garrettmickley/VAIM/releases). The [VAIM changelog](CHANGELOG.md) covers every release since beta.1.
 
 ## Using VAIM
 
@@ -87,7 +87,7 @@ To check system locking on a desktop, sign on with a test profile, set an away m
 
 To check removal, narrow the Buddy List window and open **Remove Buddy…** from **List Setup**. Cancel and check that the buddy’s open draft is still there. Repeat from **People**, then close the confirmation window. Finally, right-click the buddy, choose **Remove Buddy…**, select a different name in the Buddy List, and confirm. Only the named buddy and their IM should disappear. Sign off and back on, then add them again using their original invite.
 
-For a new version, commit the version and changelog, then push its matching tag. After the platform jobs pass, the workflow publishes the packages. The release Mac signs the feed once the public downloads have been verified.
+For a new version, add its entry at the top of [CHANGELOG.md](CHANGELOG.md) and commit it with the version changes. When you push the matching tag, GitHub Actions uses that entry as the release notes and publishes the packages after the platform checks pass. Follow the [release guide](docs/updates.md) to verify the public downloads and sign the update feed on the release Mac.
 
 The desktop workflow builds a macOS app archive, a per-user Windows installer, and an Ubuntu 24.04 Debian package on native runners. For a local macOS release build, set the public updater settings from the [release guide](docs/updates.md), then run `cargo build --release --locked` followed by `sh packaging/macos.sh`. Packages appear in `dist`. macOS packages use ad hoc signing. With a running Docker engine, `docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY -f packaging/Dockerfile.linux --output type=local,dest=dist .` builds the Ubuntu package for the engine’s architecture. `docker build --build-arg VAIM_UPDATE_FEED --build-arg VAIM_UPDATE_PUBLIC_KEY -f packaging/Dockerfile.windows --output type=local,dest=dist .` produces `dist/VAIM-Windows-x64.zip` with the portable executable. The native Windows workflow produces the installer.
 

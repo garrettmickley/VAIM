@@ -1,5 +1,7 @@
 # VAIM changelog
 
+Installers are available on [GitHub Releases](https://github.com/garrettmickley/VAIM/releases) starting with beta.5.
+
 ## 1.0.0-beta.8 — December 29, 2026
 
 If your buddy still appears online and an IM or automatic away reply goes 12 seconds without a receipt, VAIM looks up their route again and tries once more. You can still click **Unconfirmed · Retry** after a send failure or 30 seconds from the original send. Both retries use the original message ID. Within the same conversation session, a repeat gets a fresh receipt without another message, sound, or away reply.

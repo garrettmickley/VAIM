@@ -1,6 +1,8 @@
 # Ship an in-app update
 
-A release has a signed JSON file at a permanent HTTPS address and one installer per supported system. The installed app checks the file at startup and hourly. The publisher selects the release by publishing the signed file after the packages are available. Beta.5 is the first updater-enabled release. Installed copies of beta.5 through beta.7 can receive beta.8 through this channel. Distribute the six matching packages on [GitHub Releases](https://github.com/garrettmickley/VAIM/releases) and mirror them in the versioned tester Drive folder. Installed copies check the signed GitHub feed.
+VAIM publishes installers and release notes exclusively on [GitHub Releases](https://github.com/garrettmickley/VAIM/releases). Maintain the changelog in [CHANGELOG.md](../CHANGELOG.md). The [desktop workflow](../.github/workflows/desktop.yml) copies the first version entry into the release notes when you push a version tag.
+
+Share the tagged GitHub release page with testers and link to [the changelog on GitHub](https://github.com/garrettmickley/VAIM/blob/main/CHANGELOG.md) for the full history. In-app updates are a separate step. After verifying the published packages, sign and publish `latest.json` on `main`. VAIM checks that file at startup and hourly, starting with beta.5.
 
 ## Set up the release channel once
 
@@ -22,19 +24,19 @@ A release has a signed JSON file at a permanent HTTPS address and one installer 
    cargo build --release --locked
    ```
 
-The production channel currently signs on the release Mac. The repository stores the public verification key in `VAIM_UPDATE_PUBLIC_KEY`. To offer another release with this setup, follow **Publish each release manually** below. Use the exact public download URLs from the published release. GitHub changes the tilde in prerelease RPM filenames to a period.
+The production channel currently signs on the release Mac. The repository stores the public verification key in `VAIM_UPDATE_PUBLIC_KEY`. Follow [Publish a release and sign the feed locally](#publish-a-release-and-sign-the-feed-locally) below. Use the exact public download URLs from the published release. GitHub changes the tilde in prerelease RPM filenames to a period.
 
 ## Optional signing in GitHub Actions
 
 The announcement workflow lives in `.github/workflows/update-feed.yml` in the VAIM repository. Set the repository variable `VAIM_UPDATE_PUBLIC_KEY` to the public key embedded in the builds. To switch from local signing to Actions signing, store the matching private PEM in the repository Actions secret `VAIM_RELEASE_KEY`. Keep access to the repository's release and workflow settings limited to maintainers.
 
-Attach tested installers to a draft GitHub Release and click **Publish release**. The workflow signs the packages present in that release and commits the feed. VAIM picks it up on its next check. To add another platform, attach its package to that release and run **Announce VAIM release** with the same tag. The desktop tag workflow calls the announcement workflow directly after publishing a release. The manual signing steps below also work if you prefer keeping the release key offline.
+With Actions signing enabled, the desktop workflow calls the announcement workflow after publishing the GitHub release. It signs the packages and commits the feed. VAIM picks it up on its next check. To add another platform, attach its package to that release and run **Announce VAIM release** with the same tag.
 
-## Publish each release manually
+## Publish a release and sign the feed locally
 
-1. Set the new application version, update the packaging version fields, build and test the installers, and collect this release’s verified packages in their own directory. The updater compares semantic versions, including beta numbers. An existing installation only offers a strictly newer version.
-2. Upload the packages to a GitHub Release with a versioned tag such as `v1.0.0-beta.8`. Publish the release and copy each installer’s direct download URL. The Windows update payload is the Inno Setup EXE, and the Mac payload is the ZIP containing VAIM.app. Linux uses the matching system package.
-3. Sign the release using one `--package TARGET FILE HTTPS_URL` for each platform ready to receive the update. Use the public asset names and exact files that passed installation checks. For reference, this command reproduces the six entries in the beta.8 feed using the files in `dist/1.0.0-beta.8/`. It writes a candidate manifest in `dist/` so the tester folder contains only installers and ZIPs.
+1. Update the application and packaging versions. Make the new version the first `##` heading in `CHANGELOG.md` and write the user-facing changes beneath it. The workflow takes everything after that heading up to the next `##` heading. Commit the version changes and changelog together. The updater compares semantic versions, including beta numbers, and only offers a newer version.
+2. Push the matching tag, such as `v1.0.0-beta.8`. After the platform checks pass, GitHub Actions publishes the packages and notes on GitHub Releases. Check that the notes match the tagged changelog entry. Download the published assets into `dist/<version>/`, verify them against the GitHub checksums and copy each direct download URL. Use the Inno Setup EXE for Windows, the ZIP containing VAIM.app for Mac and the matching system package for Linux.
+3. Sign the release using one `--package TARGET FILE HTTPS_URL` for each platform ready to receive the update. For reference, this command reproduces the six entries in the beta.8 feed using the files in `dist/1.0.0-beta.8/`. It writes the candidate manifest in `dist/` for verification before publication.
 
    ```sh
    version=1.0.0-beta.8
