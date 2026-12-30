@@ -22,7 +22,7 @@ The sign-on window shows the installed version. From a terminal, run `vaim --ver
 
 Beta.5 is the first release with in-app updates. If you have beta.5, beta.6, or beta.7, use the update prompt to install beta.8. For beta.4 or earlier, quit VAIM, install the matching package, and sign on with your usual password. VAIM checks at startup and hourly. When a newer version is available for your computer, choose **Update and restart**, or choose **Later** to finish your conversation. You can check immediately under **My VAIM → Check for updates…**.
 
-Find installers and release notes on [GitHub Releases](https://github.com/garrettmickley/VAIM/releases). The [VAIM changelog](CHANGELOG.md) covers every release since beta.1.
+Find installers and release notes on [GitHub Releases](https://github.com/garrettmickley/VAIM/releases). The [VAIM changelog](CHANGELOG.md) covers every release since beta.1. See the [roadmap](ROADMAP.md) for planned features and tentative release dates.
 
 ## Using VAIM
 

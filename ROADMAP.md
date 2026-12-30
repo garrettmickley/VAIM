@@ -1,6 +1,13 @@
 # VAIM roadmap
 
-VAIM is a desktop messenger for catching a friend while you’re both online. The priority for 1.0 is making it easy to invite that friend, tell when they’re available, and keep a conversation going through an ordinary afternoon. After that, we plan to build custom sounds into VAIM in 1.1 and add a theme editor in 1.2. The current roadmap ends there.
+VAIM is a desktop messenger for catching a friend while you’re both online. The priority for 1.0 is making it easy to invite that friend, tell when they’re available, and keep a conversation going through an ordinary afternoon.
+
+After 1.0, we plan to build two personalization features directly into VAIM. Both release dates are tentative.
+
+| Version | Feature | Tentative release date |
+| --- | --- | --- |
+| 1.1 | Custom sounds and sound packs | February 12, 2027 |
+| 1.2 | Custom themes and skinning | April 2, 2027 |
 
 See the [1.0 readiness review](docs/1.0-readiness.md) for test results and remaining checks. The [changelog](CHANGELOG.md) lists what’s in each build.
 
